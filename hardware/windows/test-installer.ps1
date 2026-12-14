@@ -22,7 +22,9 @@ Invoke-Installer $installer
 $app = Join-Path $dir 'Orbit Studio.exe'
 $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
 if ($shortcut.TargetPath -ne $app -or !(Test-Path $app) -or !(Test-Path $key)) { throw 'Missing installation or shortcut' }
-if ((Get-Item $app).VersionInfo.FileVersion -ne (Get-Item $installer).VersionInfo.FileVersion) { throw 'Version mismatch' }
+$appVersion = (Get-Item $app).VersionInfo.FileVersionRaw
+$installerVersion = (Get-Item $installer).VersionInfo.FileVersionRaw
+if (!$appVersion -or $appVersion -ne $installerVersion) { throw "App $appVersion and setup $installerVersion differ" }
 # Reinstall over the same location and check the actual installed app.
 Invoke-Installer $installer
 python -X utf8 windows/check.py $dir

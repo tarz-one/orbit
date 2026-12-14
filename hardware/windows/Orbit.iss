@@ -26,6 +26,7 @@ OutputBaseFilename=Orbit-Studio-{#OrbitVersion}-Windows-x64-Setup
 Compression=lzma2/normal
 SolidCompression=yes
 VersionInfoVersion={#OrbitVersion}.0
+VersionInfoTextVersion={#OrbitVersion}.0
 VersionInfoDescription=Orbit Studio Setup
 
 [Files]
