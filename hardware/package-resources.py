@@ -6,6 +6,8 @@ import shutil
 import sys
 import sysconfig
 
+from PyInstaller.archive.readers import CArchiveReader
+
 resources = Path(sys.argv[1])
 dest = resources / "bridge" / "firmware"
 esp = Path(os.getenv("ARDUINO_DATA_DIR", Path.home() / "Library/Arduino15")) / "packages/esp32"
@@ -17,11 +19,26 @@ regions = {
     0xe000: core / "tools/partitions/boot_app0.bin",
     0x10000: Path("build/firmware/Orbit_Display.ino.bin"),
 }
+private_paths = (b"/Users/", b"/home/", os.fsencode(Path.cwd()) + b"/")
 for offset, source in regions.items():
     data = source.read_bytes()
     if not data or data != merged[offset:offset + len(data)]:
         raise SystemExit(f"Flash mismatch at {offset:#x} for {source.name}")
+    if any(prefix in data for prefix in private_paths):
+        raise SystemExit(f"Local build path in {source.name}. Rebuild with path remapping.")
     shutil.copyfile(source, dest / source.name)
+
+# Scan inside compressed Python bytecode too. A plain search of the ZIP misses it.
+for tool in ("OrbitBridge", "esptool"):
+    archive = CArchiveReader(str(resources / "tools" / tool / tool))
+    for name in archive.toc:
+        if not name.endswith(".pyz"):
+            continue
+        modules = archive.open_embedded_archive(name)
+        for module in modules.toc:
+            raw = modules.extract(module, raw=True) or b""
+            if os.fsencode(Path.home()) + b"/" in raw or os.fsencode(Path.cwd()) + b"/" in raw:
+                raise SystemExit(f"Local build path in {tool} module {module}")
 
 notices = resources / "Licenses"
 notices.mkdir(exist_ok=True)

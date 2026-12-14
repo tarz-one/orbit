@@ -6,9 +6,23 @@ export PYINSTALLER_CONFIG_DIR="$PWD/build/pyinstaller-cache"
 if [[ ! -x build/pack-env/bin/python ]]; then uv venv --python 3.13 build/pack-env; fi
 py="$PWD/build/pack-env/bin/python"
 uv pip sync --python "$py" requirements-build.txt
+# uv records its installation folder in CPython's build variables. Give the
+# frozen helpers a relocatable copy without changing the developer's interpreter.
+"$py" - <<'PYCONFIG'
+import importlib
+from pathlib import Path
+import sys
+import sysconfig
+
+name = sysconfig._get_sysconfigdata_name()
+source = Path(importlib.import_module(name).__file__).read_text()
+folder = Path("build/portable-config")
+folder.mkdir(exist_ok=True)
+(folder / (name + ".py")).write_text(source.replace(sys.base_prefix, "/usr/local"))
+PYCONFIG
 pack() {
   "$py" -m PyInstaller --noconfirm --log-level WARN --onedir --distpath build/tools \
-    --workpath build/tool-work --specpath build/tool-spec --exclude-module tkinter \
+    --paths "$PWD/build/portable-config" --workpath build/tool-work --specpath build/tool-spec --exclude-module tkinter \
     --exclude-module unittest --exclude-module pytest --exclude-module IPython "$@"
 }
 pack --name OrbitBridge --paths "$PWD/bridge" --hidden-import serial.tools.list_ports "$PWD/bridge/server.py"
