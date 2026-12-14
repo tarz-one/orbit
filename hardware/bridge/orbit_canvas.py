@@ -1,4 +1,4 @@
-"""The Mac assigns two USB displays to one private, direct radio link."""
+"""Orbit assigns two USB displays to one private, direct radio link."""
 
 import ctypes
 import hmac
@@ -7,16 +7,21 @@ import os
 from pathlib import Path
 import re
 import secrets
-import select
-import termios
 import threading
 import time
-import tty
+from orbit_studio import PORT, atomic, port_present
+from media import WINDOWS
 
-from orbit_studio import atomic
+if WINDOWS:
+    import serial
+    WireError = serial.SerialException
+else:
+    import select
+    import termios
+    import tty
+    WireError = termios.error
 
 SIDES = ("left", "right")
-PORT = re.compile(r"/dev/cu\.usbmodem[0-9A-Za-z_-]+")
 MAC = re.compile(r"[0-9a-f]{12}")
 ALIGN_LIMITS = {"a": (-1800, 1800), "b": (-1800, 1800), "shift": (-260, 260), "gap": (0, 255)}
 
@@ -28,6 +33,11 @@ class Wire:
         self.port = port
 
     def __enter__(self):
+        if WINDOWS:
+            if not port_present(self.port):
+                raise ValueError("Reconnect the Orbit USB display.")
+            self.usb = serial.Serial(self.port, 115200, timeout=0.12, write_timeout=1)
+            return self
         self.fd = os.open(self.port, os.O_RDWR | os.O_NONBLOCK | os.O_NOCTTY)
         try:
             self.original = termios.tcgetattr(self.fd)
@@ -42,9 +52,12 @@ class Wire:
         return self
 
     def __exit__(self, *args):
+        if WINDOWS:
+            self.usb.close()
+            return
         try:
             termios.tcsetattr(self.fd, termios.TCSANOW, self.original)
-        except (OSError, termios.error):
+        except (OSError, WireError):
             pass
         finally:
             os.close(self.fd)
@@ -61,15 +74,21 @@ class Wire:
         while time.monotonic() < deadline:
             now = time.monotonic()
             if now >= send_at:
-                os.write(self.fd, data)
+                if WINDOWS:
+                    self.usb.write(data)
+                else:
+                    os.write(self.fd, data)
                 if gesture:
                     data = b"ORBIT STATE\n"
                 send_at = now + 0.45
-            if not select.select([self.fd], [], [], 0.12)[0]:
-                continue
-            try:
-                raw.extend(os.read(self.fd, 2048))
-            except BlockingIOError:
+            if WINDOWS:
+                raw.extend(self.usb.read(max(1, min(2048, self.usb.in_waiting))))
+            elif select.select([self.fd], [], [], 0.12)[0]:
+                try:
+                    raw.extend(os.read(self.fd, 2048))
+                except BlockingIOError:
+                    continue
+            else:
                 continue
             while b"\n" in raw:
                 row, _, rest = raw.partition(b"\n")
@@ -90,7 +109,7 @@ class Wire:
 
 
 def read_flat_heading(port):
-    if not os.path.exists(port):
+    if not port_present(port):
         return None
     try:
         with Wire(port) as wire:
@@ -106,7 +125,7 @@ def read_flat_heading(port):
             delta = (second["angle"] - first["angle"] + 1800) % 3600 - 1800
             if first["mac"] == second["mac"] and abs(delta) < 8 and abs(second.get("az", 0)) >= 90:
                 return (first["mac"], second["angle"])
-    except (OSError, ValueError, KeyError, termios.error):
+    except (OSError, ValueError, KeyError, WireError):
         pass
     return None
 
@@ -131,7 +150,7 @@ def restore_flat_heading(port, reading):
                         return False
                     reply = wire.ask("ORBIT HEADING %d" % angle)
                     return reply["mac"] == mac and reply.get("homeHeading") == angle
-        except (OSError, ValueError, termios.error):
+        except (OSError, ValueError, WireError):
             pass
         time.sleep(0.25)
     return False
@@ -588,7 +607,7 @@ class Canvas:
             ):
                 raise ValueError("Choose an artwork and a setting from 0 to 100.")
             if (work, tuning) != (self.pair["work"], self.pair["tuning"]):
-                current = device if online else usb if usb and os.path.exists(usb["port"]) else None
+                current = device if online else usb if usb and port_present(usb["port"]) else None
                 if current and (
                     current.get("version", current.get("firmware", 0)) < 6
                     or (current.get("fresh") and current.get("peerWork", -1) < 0)
@@ -601,7 +620,7 @@ class Canvas:
             if mode:
                 self.pair["joinRange"] = mode
             atomic(self.path, self.pair)
-        if usb and not online and os.path.exists(usb["port"]):
+        if usb and not online and port_present(usb["port"]):
             self.assign({"side": "left", "mac": left, "port": usb["port"]})
         return self.status()
 
@@ -616,7 +635,7 @@ class Canvas:
                 (
                     u
                     for u in self.usb.values()
-                    if u.get("mac") == lead and os.path.exists(u["port"])
+                    if u.get("mac") == lead and port_present(u["port"])
                 ),
                 None,
             )
@@ -700,7 +719,7 @@ class Canvas:
                 order = {"layoutId": ident, "swapped": target}
                 self.pair["order"] = order
                 atomic(self.path, self.pair)
-        if usb and not online and os.path.exists(usb["port"]):
+        if usb and not online and port_present(usb["port"]):
             with self.usb_lock, Wire(usb["port"]) as wire:
                 current = wire.ask("ORBIT STATE")
                 if (

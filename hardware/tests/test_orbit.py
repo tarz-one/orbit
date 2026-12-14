@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 from types import SimpleNamespace
 import json
 from pathlib import Path
@@ -14,14 +15,16 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bridge"))
+if sys.platform != "win32":
+    sys.path.insert(0, str(ROOT / "bridge"))
 import media
 import orbit_studio
 from orbit_studio import Studio
 from orbit_canvas import Canvas
 import server
 
-BUNDLE = ROOT / "build/Orbit Studio.app/Contents/Resources/bridge"
+BUNDLE = Path(os.environ.get("ORBIT_TEST_APP", ROOT / "build/Orbit Studio.app"))
+BUNDLE /= "bridge" if media.WINDOWS else "Contents/Resources/bridge"
 PANELS = [f"{index:012x}" for index in range(1, 7)]
 
 
@@ -61,7 +64,7 @@ class OrbitTests(unittest.TestCase):
         path = self.base / ("moving." + extension)
         subprocess.run(
             [
-                str(media.FFMPEG),
+                os.environ.get("ORBIT_FIXTURES", str(media.FFMPEG)),
                 "-nostdin",
                 "-v",
                 "error",
@@ -247,10 +250,17 @@ class OrbitTests(unittest.TestCase):
 
     def test_flash_requires_usb_and_explicit_confirmation(self):
         calls = []
-        port = "/dev/cu.usbmodemORBITTEST"
+        port = "COM12" if media.WINDOWS else "/dev/cu.usbmodemORBITTEST"
+        if media.WINDOWS:
+            devices = [SimpleNamespace(device="COM12", vid=0x303A, serial_number=None),
+                       SimpleNamespace(device="COM4", vid=0x067B, serial_number=None),
+                       SimpleNamespace(device="LPT1", vid=0x303A, serial_number=None)]
+            self.enterContext(patch("serial.tools.list_ports.comports", return_value=devices))
+            self.enterContext(patch("orbit_canvas.read_flat_heading", return_value=None))
+            self.assertEqual([p["port"] for p in self.app.ports()], ["COM12"])
 
         def run(cmd, **kw):
-            calls.append(cmd[1])
+            calls.append("upload" if "write-flash" in cmd else cmd[1])
             data = {
                 "detected_ports": [
                     {

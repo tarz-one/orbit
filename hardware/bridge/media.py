@@ -11,11 +11,15 @@ import threading
 import time
 
 TOOLS = Path(sys.executable).resolve().parents[1] if getattr(sys, "frozen", False) else None
+WINDOWS = sys.platform == "win32"
 NATIVE = TOOLS / "OrbitMedia" if TOOLS else None
+CHILD = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}
 FRAME_BYTES = 192 * 192 * 2
 
 
 def tool(name, *fallbacks):
+    if WINDOWS:
+        return Path(sys.executable).parent / "media" / (name + ".exe")
     choices = [Path(folder) / name for folder in ("/opt/homebrew/bin", "/usr/local/bin")]
     choices.extend(Path(p) for p in fallbacks)
     if shutil.which(name):
@@ -43,7 +47,7 @@ def input_options(source):
 
 def inspect(source, runner):
     if not FFMPEG.is_file() or not FFPROBE.is_file():
-        if NATIVE:
+        if NATIVE or WINDOWS:
             raise ValueError("Missing media helper. Reinstall Orbit Studio.")
         raise ValueError("Install FFmpeg and ffprobe, then reopen Orbit.")
     options = input_options(source)
@@ -62,7 +66,7 @@ def inspect(source, runner):
     ]
     try:
         info = json.loads(
-            runner(args, capture_output=True, text=True, timeout=15, check=True).stdout
+            runner(args, capture_output=True, text=True, timeout=15, check=True, **CHILD).stdout
         )
         stream = info["streams"][0]
         duration = float(stream.get("duration") or info["format"].get("duration") or 1)
@@ -171,7 +175,7 @@ class Video:
             self.duration = meta["sourceDuration"]
             args = command(source, 0, self.duration, meta["fit"], "pipe:1", stream=True)
             proc = subprocess.Popen(
-                args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+                args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **CHILD
             )
             self.targets = tuple(targets)
             self.started = time.monotonic()
@@ -191,7 +195,7 @@ class Video:
                         if proc is not self.proc:
                             return
                         self.frame = frame
-                        self.message = "Streaming from Mac"
+                        self.message = "Streaming from Orbit"
                     frames += 1
                     time.sleep(max(0, self.started + frames / 10 - time.monotonic()))
             ok = proc.wait(timeout=2) == 0 and frames

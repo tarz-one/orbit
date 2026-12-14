@@ -222,7 +222,7 @@ def make_handler(args):
                 or self.headers.get("X-Orbit-Studio") != "1"
                 or (origin and origin != "http://" + host)
             ):
-                self.json_reply(403, {"error": "Open this control in Orbit on your Mac"})
+                self.json_reply(403, {"error": "Open this control in Orbit Studio"})
                 return
             try:
                 is_upload = self.path == "/studio/import"
@@ -590,6 +590,7 @@ def make_handler(args):
         def log_message(self, *args):
             pass
 
+    Handler.stop_stream = staticmethod(studio.video.stop)
     return Handler
 
 
@@ -602,6 +603,14 @@ def serve(args):
         threading.Thread(target=lan_server.serve_forever, daemon=True).start()
         print(f"Paired-display endpoint: http://{args.lan_ip}:{args.port}/device", flush=True)
     print(f"Orbit Studio: http://127.0.0.1:{args.port}", flush=True)
+    if getattr(args, "follow_parent", False):
+        def watch_parent():
+            # The Windows launcher owns the only write end of this pipe.
+            sys.stdin.buffer.read()
+            Handler.stop_stream()
+            server.shutdown()
+
+        threading.Thread(target=watch_parent, daemon=True).start()
     server.serve_forever()
 
 
@@ -610,6 +619,7 @@ def main():
     parser.add_argument("--support", type=Path, required=True)
     parser.add_argument("--port", type=int, default=18766)
     parser.add_argument("--lan-ip")
+    parser.add_argument("--follow-parent", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.lan_ip:
         ip = ipaddress.ip_address(args.lan_ip)

@@ -1,10 +1,12 @@
 """Exercise the packaged runtime on loopback with a blank home and no development PATH."""
 
 from pathlib import Path
+import hashlib
 import json
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -12,8 +14,12 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "build/Orbit Studio.app"
-BUNDLE = Path(os.environ.get("ORBIT_TEST_APP", DEFAULT)) / "Contents/Resources"
+WINDOWS = sys.platform == "win32"
+BUNDLE = Path(os.environ.get("ORBIT_TEST_APP", DEFAULT))
+if not WINDOWS:
+    BUNDLE /= "Contents/Resources"
 TOOLS = BUNDLE / "tools"
+PYTHON = [BUNDLE / "runtime/python.exe", "-X", "utf8", "-B"]
 
 
 class PackagedTests(unittest.TestCase):
@@ -23,26 +29,34 @@ class PackagedTests(unittest.TestCase):
         self.home = Path(tmp.name)
         self.env = {"PATH": "/usr/bin:/bin", "HOME": tmp.name, "TMPDIR": tmp.name}
         self.env["LANG"] = "en_US.UTF-8"
+        if WINDOWS:
+            self.env = dict(os.environ, PATH=str(Path(os.environ["SystemRoot"]) / "System32"),
+                            HOME=tmp.name, USERPROFILE=tmp.name, TEMP=tmp.name, TMP=tmp.name)
 
     def test_packaged_flash_images(self):
         # No serial endpoint and no write-flash command. Reassemble all four segments offline.
-        esp = TOOLS / "esptool/esptool"
+        esp = [*PYTHON, "-m", "esptool"] if WINDOWS else [TOOLS / "esptool/esptool"]
         fw = BUNDLE / "bridge/firmware"
         result = self.home / "merged.bin"
-        cmd = [esp, "--chip", "esp32s3", "merge-bin", "-o", result, "--pad-to-size", "16MB",
+        cmd = [*esp, "--chip", "esp32s3", "merge-bin", "-o", result, "--pad-to-size", "16MB",
                "0x0", fw / "Orbit_Display.ino.bootloader.bin",
                "0x8000", fw / "Orbit_Display.ino.partitions.bin",
                "0xe000", fw / "boot_app0.bin", "0x10000", fw / "Orbit_Display.ino.bin"]
         subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
-        self.assertTrue(result.read_bytes() == (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
+        if WINDOWS:
+            self.assertEqual(hashlib.sha256(result.read_bytes()).hexdigest(),
+                             "3e2108fbf4b592a832426b85885e03437c7ecfef7f31c29dfafc56ef37535b23")
+        else:
+            self.assertEqual(result.read_bytes(), (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
 
     def test_fresh_install(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
+        launcher = [*PYTHON, BUNDLE / "bridge/server.py"] if WINDOWS else [TOOLS / "OrbitBridge/OrbitBridge"]
         proc = subprocess.Popen(
-            [TOOLS / "OrbitBridge/OrbitBridge", "--port", str(port), "--support", self.home / "studio"],
+            [*launcher, "--port", str(port), "--support", self.home / "studio"],
             cwd=self.home, env=self.env, stdout=subprocess.DEVNULL)
         self.addCleanup(proc.wait, timeout=10)
         self.addCleanup(proc.terminate)
@@ -75,7 +89,7 @@ class PackagedTests(unittest.TestCase):
         for ext in ("gif", "mp4", "mov"):
             path = self.home / ("sample." + ext)
             # FFmpeg is only used by the test harness to generate independent fixtures.
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            subprocess.run([os.environ.get("ORBIT_FIXTURES", "ffmpeg"), "-v", "error", "-f", "lavfi", "-i",
                             "testsrc2=size=96x64:rate=12:duration=2", path], check=True)
             job = json.loads(get("/studio/import", path.read_bytes(), path.name))
             for _ in range(200):
@@ -90,8 +104,13 @@ class PackagedTests(unittest.TestCase):
             self.assertIn(asset["frames"], range(23, 26))
             if ext == "gif":
                 continue
+            if WINDOWS:
+                import media
+                decode = media.command(path, 0, 2, "cover", "pipe:1", stream=True)
+            else:
+                decode = [TOOLS / "OrbitMedia", "decode", path, "0", "2", "cover", "10", "pipe:1"]
             frames = subprocess.check_output(
-                [TOOLS / "OrbitMedia", "decode", path, "0", "2", "cover", "10", "pipe:1"],
+                decode,
                 env=self.env, timeout=10)
             size = 192 * 192 * 2
             self.assertEqual(len(frames), 20 * size)

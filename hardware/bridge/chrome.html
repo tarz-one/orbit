@@ -13,6 +13,7 @@
 </header>
 <script>
 (() => {
+  if (window.webkit?.messageHandlers?.orbitAppearance) document.documentElement.classList.add("mac-window");
   const links = document.querySelectorAll(".orbit-bar nav a");
   for (const link of links) if (link.pathname === location.pathname) link.setAttribute("aria-current","page");
   const buttons = document.querySelectorAll(".appearance button");

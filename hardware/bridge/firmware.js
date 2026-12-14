@@ -27,7 +27,7 @@
       $("firmware-progress").hidden = !running;
       const previous = port.value;
       port.replaceChildren(
-        ...d.ports.map((p) => new Option(p.name + " · " + p.port.split("usbmodem")[1], p.port)),
+        ...d.ports.map((p) => new Option(p.name + " · " + p.port.split("usbmodem").pop(), p.port)),
       );
       if (!d.ports.length) port.add(new Option(running ? "Updating…" : "No USB display found", ""));
       if (d.ports.some((p) => p.port === previous)) port.value = previous;

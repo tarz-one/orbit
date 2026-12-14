@@ -12,6 +12,7 @@ import secrets
 import shutil
 import struct
 import subprocess
+import sys
 import threading
 import time
 import zlib
@@ -47,7 +48,20 @@ DEFAULTS = dict(
     revision=1,
 )
 FQBN = "esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,EventsCore=0,CDCOnBoot=default"
-FLASHER = media.TOOLS / "esptool" / "esptool" if media.TOOLS else None
+PORT = re.compile(r"COM[1-9][0-9]{0,3}" if media.WINDOWS else r"/dev/cu\.usbmodem[0-9A-Za-z_-]+")
+
+
+def port_present(port):
+    if not media.WINDOWS:
+        return os.path.exists(port)
+    from serial.tools import list_ports
+    return bool(PORT.fullmatch(port)) and any(
+        item.device == port and item.vid == 0x303A for item in list_ports.comports()
+    )
+
+
+FLASHER = (Path(sys.executable) if media.WINDOWS else
+           media.TOOLS / "esptool" / "esptool" if media.TOOLS else None)
 CLI = FLASHER or media.tool(
     "arduino-cli",
     "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli",
@@ -231,7 +245,7 @@ class Studio:
                     self.legacy_preview = dict(self.draft)
         except (OSError, ValueError, TypeError):
             pass
-        library = self.resources / "libOrbitPreview.dylib"
+        library = self.resources / ("OrbitPreview.dll" if media.WINDOWS else "libOrbitPreview.dylib")
         if library.exists():
             self.lib = ctypes.CDLL(str(library))
             self.lib.orbit_preview_create.restype = ctypes.c_void_p
@@ -1055,6 +1069,7 @@ class Studio:
             capture_output=True,
             timeout=45,
             check=True,
+            **media.CHILD,
         )
         raw = raw_path.read_bytes()
         count = len(raw) // (192 * 192 * 2)
@@ -1128,7 +1143,8 @@ class Studio:
         if not FLASHER:
             return [str(CLI), "upload", "--fqbn", FQBN, "--port", port, "--input-dir", str(folder)]
         return [
-            str(FLASHER), "--chip", "esp32s3", "--port", port, "--baud", "921600",
+            str(FLASHER), *(["-X", "utf8", "-B", "-m", "esptool"] if media.WINDOWS else []),
+            "--chip", "esp32s3", "--port", port, "--baud", "921600",
             "--before", "default-reset", "--after", "hard-reset", "write-flash", "-z",
             "--flash-mode", "keep", "--flash-freq", "keep", "--flash-size", "keep",
             "0x0", str(folder / "Orbit_Display.ino.bootloader.bin"),
@@ -1171,7 +1187,7 @@ class Studio:
                 if (
                     port.get("protocol") != "serial"
                     or props.get("vid", "").lower() != "0x303a"
-                    or not re.fullmatch(r"/dev/cu\.usbmodem[0-9A-Za-z_-]+", port.get("address", ""))
+                    or not PORT.fullmatch(port.get("address", ""))
                 ):
                     continue
                 serial = props.get("serialNumber", "").replace(":", "")
@@ -1217,7 +1233,7 @@ class Studio:
         def run():
             try:
                 heading = None
-                if os.path.exists(port):
+                if port_present(port):
                     from orbit_canvas import read_flat_heading, restore_flat_heading
 
                     heading = read_flat_heading(port)
@@ -1226,6 +1242,7 @@ class Studio:
                     capture_output=True,
                     text=True,
                     timeout=120,
+                    **media.CHILD,
                 )
                 if result.returncode:
                     raise ValueError(

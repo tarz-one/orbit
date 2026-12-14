@@ -209,7 +209,8 @@ struct OrbitView: View {
                     Button("Try again") { runtime.retry() }.buttonStyle(.bordered)
                 }
             }
-        }.onAppear { runtime.start() }
+        }.ignoresSafeArea(.container, edges: .top)
+        .onAppear { runtime.start() }
     }
 }
 
@@ -231,10 +232,11 @@ struct OrbitView: View {
             edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
         }
         editItem.submenu = edit; menu.addItem(editItem); NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1160, height: 790), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1160, height: 790), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Orbit Studio"
         window.titlebarAppearsTransparent = true
-        window.titlebarSeparatorStyle = .line
+        window.titleVisibility = .hidden
+        window.titlebarSeparatorStyle = .none
         let dark = UserDefaults.standard.string(forKey: "orbitAppearance") == "dark"
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.backgroundColor = .windowBackgroundColor
