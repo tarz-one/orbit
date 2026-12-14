@@ -4,7 +4,9 @@ Connect a Waveshare ESP32-S3-Touch-AMOLED-1.43 with a USB data cable. Once paire
 
 ## Using Orbit Studio
 
-The built app opens in **Modes** with an interactive preview. Use the sun or moon at the top right to change appearance. Orbit remembers your choice. Preview and media import work offline. The app includes the firmware, USB tools and local runtime. It uses macOS to decode video.
+[Download Orbit Studio 0.11.0](https://github.com/tarz-one/orbit/releases/download/v0.11.0/Orbit-Studio-0.11.0-Apple-Silicon.zip) for Apple silicon Macs running macOS 14 or later. Unzip the file, drag **Orbit Studio** to Applications and open it. No developer tools are required.
+
+Orbit opens in **Modes** with an interactive preview. Use the sun or moon at the top right to change appearance. Orbit remembers your choice. Preview and media import work offline. The app includes the firmware, USB tools and local runtime. It uses macOS to decode video.
 
 ## Build from source
 

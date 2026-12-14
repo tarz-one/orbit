@@ -4,7 +4,9 @@ Orbit is a Mac app for turning a round ESP32 touchscreen into interactive art. P
 
 Tune a generative scene, import a GIF or loop part of a video. **Send** a scene once, turn on **Live** to follow your edits, or **Stream** a full clip from your Mac.
 
-[Build the Mac app](hardware/README.md) · [Download the browser preview](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip) · [Contribute](hardware/README.md#contribute)
+**[Download Orbit Studio for Mac](https://github.com/tarz-one/orbit/releases/download/v0.11.0/Orbit-Studio-0.11.0-Apple-Silicon.zip)** · Apple silicon, macOS 14+
+
+[Connect a display](hardware/README.md#connect-one-display) · [Build from source](hardware/README.md#build-from-source) · [Contribute](hardware/README.md#contribute)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="hardware/modes-dark.png">
@@ -15,6 +17,6 @@ One **Waveshare ESP32-S3-Touch-AMOLED-1.43** is enough. Control up to six displa
 
 **Experimental release.** Orbit has run on physical displays. Full-length video streaming and groups of six have been tested in software.
 
-No hardware? Unzip the browser preview and open `index.html` to play three scenes offline.
+No hardware? Try all six scenes in the Mac app, or [download the browser preview](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip) and open `index.html` to play three scenes offline.
 
 [MIT License](LICENSE) · Bryan Assi
