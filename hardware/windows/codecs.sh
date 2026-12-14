@@ -13,7 +13,7 @@ cd ffmpeg-8.1.4
   --disable-autodetect --disable-doc --disable-debug --disable-network --disable-ffplay \
   --disable-everything --enable-ffmpeg --enable-ffprobe --enable-protocol=file,pipe \
   --enable-demuxer=gif,mov --enable-muxer=rawvideo --enable-encoder=rawvideo \
-  --enable-parser=h264,hevc,mpeg4video,vp9,av1 \
+  --enable-parser=gif,h264,hevc,mpeg4video,vp9,av1 \
   --enable-decoder=gif,h264,hevc,mpeg4,mjpeg,prores,vp9,rawvideo,png \
   --enable-filter=scale,pad,crop,setsar,fps,format,trim,transpose,hflip,vflip,rotate \
   --extra-ldflags=-static
