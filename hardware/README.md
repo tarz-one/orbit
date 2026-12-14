@@ -8,7 +8,7 @@ Start with one display and a USB data cable. Standalone sketches work without Wi
 
 **[Mac](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
 
-**[Windows preview · Release assets](https://github.com/tarz-one/orbit/releases/tag/v0.13.1)** · Windows 11 x64. Choose the unsigned Setup.exe when available. Launch Orbit Studio from Start. See the [Windows guide](https://github.com/tarz-one/orbit/blob/main/hardware/windows/README.md).
+**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Windows-x64-Setup.exe)** · Windows 11 x64. Close Orbit, run **Setup.exe** and launch Orbit Studio from Start. The installer works for the current user. You can delete the installer after setup. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
 
 Orbit opens in **Modes**. Use the sun or moon to change appearance. Preview and media import work offline. Both installers include firmware 12, USB tools and the local runtime. No separate firmware download is needed.
 

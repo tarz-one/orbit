@@ -3,7 +3,7 @@
 Orbit is a Mac and Windows app for making interactive art on ESP32 displays. Plug in a [compatible touchscreen](hardware/boards/README.md), flash it from Orbit and install a JavaScript sketch over USB. The display runs it on its own, even after you close the app. Pair one to six displays over Wi-Fi for live controls, GIFs and video.
 
 **[Download for Mac · DMG](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Apple-Silicon.dmg)** &nbsp; Apple silicon, macOS 14+ · Signed and notarized<br>
-**[Windows preview · Release assets](https://github.com/tarz-one/orbit/releases/tag/v0.13.1)** · Windows 11 x64. Choose the unsigned Setup.exe when available. Launch Orbit Studio from Start. See the [Windows guide](https://github.com/tarz-one/orbit/blob/main/hardware/windows/README.md).
+**[Download for Windows · Setup.exe](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Windows-x64-Setup.exe)** &nbsp; Windows 11 x64 · Unsigned preview
 
 [Connect a display](hardware/README.md#connect-one-display) · [Sketch gallery](gallery/README.md) · [Write a sketch](hardware/SKETCHES.md) · [Build from source](hardware/README.md#build-from-source) · [Release notes](https://github.com/tarz-one/orbit/releases/tag/v0.13.1)
 
