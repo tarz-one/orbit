@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Display compatibility and test guide
+    url: https://github.com/tarz-one/orbit/tree/main/hardware/boards
+    about: Check your exact model and try the board test sketch.
+  - name: Contribute a sketch
+    url: https://github.com/tarz-one/orbit/tree/main/gallery
+    about: Learn how to share an interactive sketch with the gallery.

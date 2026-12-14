@@ -134,5 +134,6 @@ uint32_t lcd_submitted_frame_count(void);
 const char* lcd_driver_name(void);
 void lcd_start_alert_timing(void);
 AlertFrameTiming lcd_finish_alert_timing(void);'''),
-    ('lcd_config.h', 17, 18, r'''#define EXAMPLE_LVGL_BUF_HEIGHT        32'''),
+    # Three RGB565 strips, freeing 44,736 bytes of internal memory for the JS task.
+    ('lcd_config.h', 17, 18, r'''#define EXAMPLE_LVGL_BUF_HEIGHT        16'''),
 ]

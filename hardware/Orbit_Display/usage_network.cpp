@@ -23,6 +23,9 @@
 
 namespace {
 QueueHandle_t updates,gifUpdates,streamFrames;
+struct UsbOffer { char id[65]; char* source; size_t size; };
+QueueHandle_t usbOffers=nullptr;
+std::atomic<bool> openSetup{false},setupVisible{false};
 bool streaming=false, sketchStream=false;
 struct Gesture { int x,y,down,tiltX,tiltY; uint16_t taps; };
 Gesture gesture{};
@@ -51,6 +54,7 @@ void publish(const char* message) {
   snprintf(state.message,sizeof(state.message),"%s",message);
   state.connected=WiFi.status()==WL_CONNECTED;
   state.setup=setupActive;
+  setupVisible=setupActive;
   xQueueOverwrite(updates,&state);
 }
 bool privateAddress(const String& address) {
@@ -125,7 +129,7 @@ bool runHomeTrial(){
   }
   return true;
 }
-const char setupPage[] PROGMEM=R"HTML(<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round Wi-Fi setup</title><style>body{background:#111b24;color:#e8eef1;font:16px/1.5 system-ui;max-width:500px;margin:32px auto;padding:20px}h1{font:30px Georgia}label{display:block;margin:18px 0}input{box-sizing:border-box;width:100%;padding:12px;margin-top:5px;background:#000;color:white;border:1px solid #697783;border-radius:8px;font:inherit}button{padding:12px 24px;background:#62acff;border:0;border-radius:24px;font:inherit}p{color:#acbac5}</style><h1>Connect your display</h1><p>Use the same 2.4 GHz Wi-Fi as your Mac. In Orbit on your Mac, open Display and get a six-digit pairing code. It lasts five minutes.</p><form action="/save" method="post"><label>Wi-Fi name<input name="ssid" maxlength="32" required autocomplete="off"></label><label>Wi-Fi password<input name="password" type="password" maxlength="63" autocomplete="off"></label><label>Host address<input name="bridge" placeholder="http://192.168.1.100:18766" maxlength="64" required autocomplete="off"></label><label>Pairing code<input name="code" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" minlength="6" maxlength="7" placeholder="123 456" required autocomplete="one-time-code"></label><button>Connect</button></form><p>Saved on this display. Hold for six seconds to enter setup, or three seconds to leave.</p></html>)HTML";
+const char setupPage[] PROGMEM=R"HTML(<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round Wi-Fi setup</title><style>body{background:#111b24;color:#e8eef1;font:16px/1.5 system-ui;max-width:500px;margin:32px auto;padding:20px}h1{font:30px Georgia}label{display:block;margin:18px 0}input{box-sizing:border-box;width:100%;padding:12px;margin-top:5px;background:#000;color:white;border:1px solid #697783;border-radius:8px;font:inherit}button{padding:12px 24px;background:#62acff;border:0;border-radius:24px;font:inherit}p{color:#acbac5}</style><h1>Connect your display</h1><p>Use the same 2.4 GHz Wi-Fi as your computer. In Orbit on your computer, open Displays and get a six-digit pairing code. It lasts five minutes.</p><form action="/save" method="post"><label>Wi-Fi name<input name="ssid" maxlength="32" required autocomplete="off"></label><label>Wi-Fi password<input name="password" type="password" maxlength="63" autocomplete="off"></label><label>Host address<input name="bridge" placeholder="http://192.168.1.100:18766" maxlength="64" required autocomplete="off"></label><label>Pairing code<input name="code" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" minlength="6" maxlength="7" placeholder="123 456" required autocomplete="one-time-code"></label><button>Connect</button></form><p>Saved on this display. Hold for six seconds to enter setup, or three seconds to leave.</p></html>)HTML";
 
 void connectWifi() {
   if(!hasConfig) return;
@@ -151,7 +155,7 @@ void startSetup() {
 void stopSetup() {
   setupServer.stop();WiFi.softAPdisconnect(true);WiFi.mode(WIFI_STA);
   setupActive=false;state.setupName[0]=state.setupPassword[0]=0;
-  publish("Connecting...");lastPoll=millis()-15000;
+  publish(hasConfig ? "Connecting..." : "Ready for USB");lastPoll=millis()-15000;
 }
 bool readNumber(cJSON* object,const char* key,int minimum,int maximum,int& target) {
   cJSON* item=cJSON_GetObjectItemCaseSensitive(object,key);
@@ -324,7 +328,7 @@ void pollUsage() {
   http.addHeader("Authorization","Bearer "+(viaPeer?peer_delivery_token():pairingKey));
   String identifier=WiFi.macAddress();identifier.replace(":","");identifier.toLowerCase();
   http.addHeader("X-Round-Device","round-"+identifier);
-  http.addHeader("X-Orbit-Firmware","12");
+  http.addHeader("X-Orbit-Firmware",ORBIT_FIRMWARE_VERSION);
   if(!viaPeer){
     char status[86];standalone::report(status);
     http.addHeader("X-Orbit-Standalone",status);
@@ -419,6 +423,7 @@ void pollUsage() {
 
 void usage_network_prepare() {
   canvas_prepare();
+  usbOffers=xQueueCreate(1,sizeof(UsbOffer));
   updates=xQueueCreate(1,sizeof(UsageSnapshot));assert(updates);
   streamFrames=xQueueCreate(1,sizeof(uint8_t*));assert(streamFrames);
   gifUpdates=xQueueCreate(1,sizeof(OrbitGif));assert(gifUpdates);
@@ -435,6 +440,14 @@ void usage_network_alert_finished(uint32_t id, AlertFrameTiming timing) {
   portEXIT_CRITICAL(&ackMux);
 }
 void usage_network_request_setup() {setupRequested.store(true);}
+void orbit_open_setup(){openSetup.store(true);}
+bool orbit_setup_active(){return setupVisible.load();}
+bool orbit_usb_submit(const char* id,char* source,size_t size){
+  if(!usbOffers || setupVisible || openSetup || !source || !size || size>sketches::maxSource)return false;
+  UsbOffer job{};
+  strlcpy(job.id,id,sizeof(job.id));job.source=source;job.size=size;
+  return xQueueSend(usbOffers,&job,0)==pdTRUE;
+}
 bool usage_network_take_gif(OrbitGif& gif) {return xQueueReceive(gifUpdates,&gif,0)==pdTRUE;}
 void usage_network_present(int face,uint32_t revision,const char* asset){
   portENTER_CRITICAL(&ackMux);presentation.face=face;presentation.revision=revision;
@@ -487,21 +500,31 @@ void usage_network_begin() {
     if(preferences.isKey("home"))preferences.remove("home");
     hasConfig=true;savePending=true;
     setupServer.sendHeader("Cache-Control","no-store");
-    setupServer.send(200,"text/html","<meta name='viewport' content='width=device-width'><h2>Saved. Connecting...</h2><p>Reconnect your Mac to its normal Wi-Fi. The display will pair with Orbit and receive your artwork. If it stays in setup, return here to check the Wi-Fi details.</p>");
+    setupServer.send(200,"text/html","<meta name='viewport' content='width=device-width'><h2>Saved. Connecting...</h2><p>Reconnect your computer to its normal Wi-Fi. The display will pair with Orbit and receive your artwork. If it stays in setup, return here to check the Wi-Fi details.</p>");
   });
   WiFi.persistent(false);WiFi.mode(WIFI_STA);
-  if(hasConfig) connectWifi(); else if(!canvas_view().assigned) startSetup();
+  // A first boot and an offline restart must both leave the sketch surface
+  // available. Only a user gesture or ORBIT SETUP opens the Wi-Fi portal.
+  if(hasConfig) connectWifi();
+  else publish("Ready for USB");
   standalone::begin(state.controls.revision);
   if(hasConfig||canvas_view().assigned)fetchGif(false);
   canvas_start();
 }
 void usage_network_loop() {
   standalone::tick(state.controls.revision);
+  // Only the network task owns the install prompt and current revision.
+  UsbOffer job;
+  if(usbOffers && xQueueReceive(usbOffers,&job,0)==pdTRUE){
+    if(setupActive || openSetup || setupRequested)heap_caps_free(job.source);
+    else standalone::offer(job.id,job.source,job.size,state.controls.revision);
+  }
   uint32_t now=millis();
   if(runHomeTrial())return;
+  if(openSetup.exchange(false) && !setupActive)startSetup();
   if(canvas_take_enrollment()&&setupActive&&!hasConfig) stopSetup();
   if(setupRequested.exchange(false)) {
-    if(setupActive&&(hasConfig||canvas_view().assigned)) stopSetup();
+    if(setupActive) stopSetup();
     else startSetup();
   }
   if(setupActive) setupServer.handleClient();

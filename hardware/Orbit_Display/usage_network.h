@@ -1,7 +1,11 @@
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 #include "display_alert.h"
 #include "alert_timing.h"
+
+// The Wi-Fi bridge and USB diagnostics report the same firmware revision.
+#define ORBIT_FIRMWARE_VERSION "12"
 
 struct UsageReading {
   int remaining=-1;
@@ -42,6 +46,9 @@ void usage_network_begin();
 void usage_network_loop();
 bool usage_network_read(UsageSnapshot& snapshot);
 void usage_network_request_setup();
+void orbit_open_setup();
+bool orbit_setup_active();
+bool orbit_usb_submit(const char* digest,char* source,size_t size);
 
 bool usage_network_take_gif(OrbitGif& gif);
 void usage_network_ack(uint32_t revision, const char* asset);

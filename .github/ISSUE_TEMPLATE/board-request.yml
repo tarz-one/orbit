@@ -1,0 +1,51 @@
+name: Request a display profile
+description: Share the exact board you want to use with Orbit. No firmware installation required.
+title: "[Board request] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [existing profiles](https://github.com/tarz-one/orbit/tree/main/hardware/boards) first.
+        Keep an unlisted board on its original firmware. A matching ESP32 chip or screen size alone cannot establish compatibility.
+        This issue is public. Remove device identifiers, network information and setup screens. Keep flash backups private.
+  - type: input
+    id: board
+    attributes:
+      label: Manufacturer, full model and revision
+      placeholder: Include every suffix on the board. Write unknown if the PCB revision is unclear.
+    validations:
+      required: true
+  - type: input
+    id: vendor
+    attributes:
+      label: Public product page, schematic or official example
+      description: Use a public link without order details or account tokens.
+    validations:
+      required: true
+  - type: input
+    id: panel
+    attributes:
+      label: Shape and native resolution
+      placeholder: "Rectangle, 368 × 448 pixels, portrait"
+    validations:
+      required: true
+  - type: textarea
+    id: chip
+    attributes:
+      label: Hardware details you know
+      description: Include the MCU, flash, PSRAM, panel controller, touch, motion sensor, bus and documented pins if available.
+  - type: dropdown
+    id: participation
+    attributes:
+      label: Can you test the board?
+      options:
+        - I own one and can run a documented hardware test
+        - I can contribute a driver or build profile
+        - I am researching compatibility before buying
+        - Request only
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you like to run on this display?

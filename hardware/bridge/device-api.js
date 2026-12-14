@@ -26,9 +26,9 @@ function orbitDevice(paint, draw) {
   }
   const ctx = Object.seal({
     get fillStyle(){return color.name;},
-    set fillStyle(v){color={name:v,rgb:parse(v)};},
+    set fillStyle(v){if(typeof v!=="string" || v!==color.name)color={name:v,rgb:parse(v)};},
     get strokeStyle(){return ink.name;},
-    set strokeStyle(v){ink={name:v,rgb:parse(v)};},
+    set strokeStyle(v){if(typeof v!=="string" || v!==ink.name)ink={name:v,rgb:parse(v)};},
     lineWidth:1, globalAlpha:1, globalCompositeOperation:"source-over", textAlign:"start", font:"10px sans-serif",
     clearRect(x,y,w,h){mark(0,x,y,w,h,0);},
     fillRect(x,y,w,h){mark(1,x,y,w,h,color.rgb);},

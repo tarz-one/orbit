@@ -1,0 +1,61 @@
+name: Report a display test
+description: Report a successful, partial or failed hardware test, including a new board port.
+title: "[Board test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the [board test guide](https://github.com/tarz-one/orbit/tree/main/hardware/boards#test-a-board).
+        A partial test helps. Only flash an exact supported profile or a port reviewed for your hardware.
+        Leave out setup screens, codes, private links, serial numbers, MAC and IP addresses, Wi-Fi details, raw logs and flash backups.
+  - type: input
+    id: board
+    attributes:
+      label: Manufacturer, exact SKU and PCB revision
+      description: Include the panel controller shown by Test connection if available.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orbit version, operating system, firmware and profile
+      placeholder: "Studio 0.13.1, Windows 11 x64, firmware 12, Waveshare 1.75, USB"
+      description: For a custom build include a public source commit or PR.
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Overall result
+      options:
+        - Working for the features tested
+        - Partially working
+        - Failed or required recovery
+        - Compile or simulator only
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: Test results
+      description: Mark each row pass, fail or skipped. Distinguish physical from simulated results.
+      value: |
+        Build, flash and USB connection —
+        Orientation, color and visible edges —
+        Center tap, edge taps and drag —
+        Tilt —
+        Focus timer USB install, confirmation and countdown —
+        Restart with Studio closed —
+        Cold boot on independent USB power —
+        Exit sketch and restart —
+        Optional Wi-Fi setup, Send and Live —
+        Optional GIF, video and streaming —
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What did you observe?
+      description: Include reproduction steps, time running, limitations and any recovery steps. For build-only results, describe what compiled.
+    validations:
+      required: true

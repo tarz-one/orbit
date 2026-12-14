@@ -4,15 +4,30 @@ An Orbit sketch draws a round screen with JavaScript. Open **Sketches → Galler
 
 ## Install on a display
 
-1. [Connect a display](README.md#connect-one-display) and update it once to firmware 12. Back up the board first. This USB update replaces the firmware.
-2. In **Sketches**, choose **Gallery → Focus timer**. Try a tap. Edit `minutes` and click **Run sketch** to test a shorter timer.
-3. Stop any stream, turn off Live and leave **Local data** unchecked. Choose a directly connected Wi-Fi display or group. Click **Install on display**.
-4. Compare the six characters in Orbit with the code on each screen. If they match, tap the center of the glass within 45 seconds. Let an unexpected prompt expire. Use a trusted network because transfers use local HTTP.
-5. Wait for confirmation from each board before quitting Orbit. Keep the board powered. The sketch runs locally and starts again after a power cycle, even without Wi-Fi.
+1. [Connect one display](README.md#connect-one-display) and flash the firmware included with Studio 0.13.1, even if 0.13.0 showed version 12. Back up the board first. This step replaces the firmware.
+2. Choose **Sketches → Gallery → Focus timer**. Tap the preview. Edit `minutes` and choose **Run sketch** to test a shorter session.
+3. Stop streaming, turn off Live and leave **Local data** unchecked. Choose **Install via USB**, pick a single port, then **Check display → Send sketch**. If setup is open, hold the glass for three seconds to leave it first.
+4. Compare the six characters in Orbit with the screen. Tap the center within 45 seconds only if they match. Let an unexpected prompt expire.
+5. Wait for **Running on the display**. Tap to start the timer. Keep the display powered when you close Orbit.
+
+For a paired display or group on a trusted private network, select the destination and use **Install over Wi-Fi**. Confirm each screen separately. Wi-Fi transfers use local HTTP.
 
 Each display saves one active sketch. The next successful install replaces it. Touch and tilt are independent on each board. A restart resets the program’s working state, including an in-progress timer. Hold the glass for **three seconds** or send a mode from Orbit to leave the sketch and clear its startup selection.
 
 Orbit keeps one edited draft on this computer. Use **Copy code** and save a plain-text `.js` file to keep multiple designs or share a sketch. Import accepts `.js` or `.txt` up to 64 KB. Imported files wait for **Run sketch**. Only run code you trust.
+
+## USB command line
+
+Developers can also use the same transfer protocol from a terminal. Check [board compatibility](boards/README.md) and close any other serial monitor.
+
+From `hardware`, substitute the actual port for `/dev/cu.usbmodem101`. On Windows use a port such as `COM5` with Python and pyserial. The first command checks the board. The second transfers the sketch. Check the six characters in the terminal against the glass and tap the center within 45 seconds to approve.
+
+```sh
+python3 bridge/usb_sketch.py /dev/cu.usbmodem101
+python3 bridge/usb_sketch.py /dev/cu.usbmodem101 --install ../gallery/focus-timer.js
+```
+
+For Wi-Fi pairing, the same tool accepts `--setup` to open the setup screen. It does not read credentials. Use your phone to enter them on the display’s setup page. USB installation works without pairing.
 
 ## Offline drawing
 

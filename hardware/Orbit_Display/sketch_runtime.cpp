@@ -26,19 +26,43 @@ int64_t microsNow() {
 #endif
 }
 constexpr size_t budget=768*1024;
-#ifdef ESP_PLATFORM
-void* allocate(void*,size_t n) {
-    return n>budget?nullptr:heap_caps_malloc(n,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-}
-void* zeros(void*,size_t n,size_t m) {
-    return !n || m>budget/n?nullptr:heap_caps_calloc(n,m,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-}
-void release(void*,void* p) {heap_caps_free(p);}
+// QuickJS can use any extra capacity reported here as writable string space.
+// Keep the requested size instead of exposing heap padding or guard bytes.
+// Preserve the allocator's alignment and use the same path in host tests.
+constexpr size_t prefix=std::max(sizeof(size_t),alignof(max_align_t));
 void* resize(void*,void* p,size_t n) {
-    return n>budget?nullptr:heap_caps_realloc(p,n,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-}
-size_t capacity(const void* p) {return p?heap_caps_get_allocated_size(const_cast<void*>(p)):0;}
+    auto* raw=p?static_cast<uint8_t*>(p)-prefix:nullptr;
+    if(!n || n>budget)return nullptr;
+#ifdef ESP_PLATFORM
+    void* updated=heap_caps_realloc(raw,prefix+n,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+#else
+    void* updated=std::realloc(raw,prefix+n);
 #endif
+    if(!updated)return nullptr;
+    std::memcpy(updated,&n,sizeof(n));
+    return static_cast<uint8_t*>(updated)+prefix;
+}
+void* allocate(void*,size_t n) {return resize(nullptr,nullptr,n);}
+void* zeros(void*,size_t n,size_t m) {
+    if(!n || m>budget/n)return nullptr;
+    void* p=allocate(nullptr,n*m);
+    if(p)std::memset(p,0,n*m);
+    return p;
+}
+void release(void*,void* p) {
+    if(!p)return;
+    auto* raw=static_cast<uint8_t*>(p)-prefix;
+#ifdef ESP_PLATFORM
+    heap_caps_free(raw);
+#else
+    std::free(raw);
+#endif
+}
+size_t capacity(const void* p) {
+    size_t n=0;
+    if(p)std::memcpy(&n,static_cast<const uint8_t*>(p)-prefix,sizeof(n));
+    return n;
+}
 // Five columns, low bit at the top. Small labels share the same drawing budget.
 const uint8_t glyphs[][5]={
     {62,65,65,65,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},{24,20,18,127,16},
@@ -64,7 +88,10 @@ struct Runtime::Core {
     JSRuntime* rt=nullptr;
     JSContext* ctx=nullptr;
     JSValue step=JS_UNDEFINED;
-    int64_t deadline=0;
+    int64_t deadline=0,frameLimit=0;
+    // Some S3 frames take over a second while servicing the display. Keep
+    // the short timeout for loops with no drawing progress and cap total work.
+    static constexpr int64_t progressWindow=250000, maxFrameTime=2000000;
     uint16_t* pixels=nullptr;
     int fuel=0, calls=0;
     static int interrupt(JSRuntime*,void* ptr) {
@@ -116,7 +143,8 @@ struct Runtime::Core {
     }
     static JSValue paint(JSContext* c,JSValueConst,int count,JSValueConst* args) {
         auto& self=*static_cast<Core*>(JS_GetContextOpaque(c));
-        if(!self.pixels || count!=9 || ++self.calls>1400 || microsNow()>self.deadline)
+        const auto now=microsNow();
+        if(!self.pixels || count!=9 || ++self.calls>1400 || now>self.deadline)
             return JS_ThrowRangeError(c,"Frame budget exceeded");
         double a[7];
         for(int k=0;k<7;k++) {
@@ -133,15 +161,12 @@ struct Runtime::Core {
                            std::clamp(int(width),1,32),int(a[5]),int(255*std::clamp(a[6],0.,1.)),
                            JS_ToBool(c,args[7]),text);
         if(type==5)JS_FreeCString(c,text);
+        if(ok)self.deadline=std::min(self.frameLimit,now+progressWindow);
         return ok?JS_UNDEFINED:JS_ThrowRangeError(c,"Drawing budget exceeded");
     }
     bool init(const char* code,size_t len) {
-#ifdef ESP_PLATFORM
         static const JSMallocFunctions alloc{zeros,allocate,release,resize,capacity};
         rt=JS_NewRuntime2(&alloc,nullptr);
-#else
-        rt=JS_NewRuntime();
-#endif
         if(!rt)return false;
         JS_SetMemoryLimit(rt,budget);
         JS_SetMaxStackSize(rt,16*1024);
@@ -197,7 +222,9 @@ bool Runtime::draw(const Input& in,uint16_t* out){
                     JS_NewFloat64(c,in.tiltX),JS_NewFloat64(c,in.tiltY)};
     core->pixels=out;core->calls=0;core->fuel=1000000;
     std::memset(out,0,bytes);
-    core->deadline=microsNow()+250000;
+    const auto start=microsNow();
+    core->deadline=start+Core::progressWindow;
+    core->frameLimit=start+Core::maxFrameTime;
     auto result=JS_Call(c,core->step,JS_UNDEFINED,8,args);
     for(auto value:args)JS_FreeValue(c,value);
     bool ok=!JS_IsException(result) && core->calls>0 && core->fuel>=0 && microsNow()<=core->deadline;

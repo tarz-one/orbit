@@ -8,25 +8,30 @@ import sysconfig
 
 from PyInstaller.archive.readers import CArchiveReader
 
+from bridge.board_profiles import PROFILES
+
 resources = Path(sys.argv[1])
-dest = resources / "bridge" / "firmware"
 esp = Path(os.getenv("ARDUINO_DATA_DIR", Path.home() / "Library/Arduino15")) / "packages/esp32"
 core = esp / "hardware/esp32/3.3.0"
-merged = Path("build/esp32/Orbit_Display.ino.merged.bin").read_bytes()
-regions = {
-    0: Path("build/firmware/Orbit_Display.ino.bootloader.bin"),
-    0x8000: Path("build/firmware/Orbit_Display.ino.partitions.bin"),
-    0xe000: core / "tools/partitions/boot_app0.bin",
-    0x10000: Path("build/firmware/Orbit_Display.ino.bin"),
-}
-private_paths = (b"/Users/", b"/home/", os.fsencode(Path.cwd()) + b"/")
-for offset, source in regions.items():
-    data = source.read_bytes()
-    if not data or data != merged[offset:offset + len(data)]:
-        raise SystemExit(f"Flash mismatch at {offset:#x} for {source.name}")
-    if any(prefix in data for prefix in private_paths):
-        raise SystemExit(f"Local build path in {source.name}. Rebuild with path remapping.")
-    shutil.copyfile(source, dest / source.name)
+for profile in PROFILES.values():
+    dest = resources / "bridge" / "firmware" / profile.folder
+    dest.mkdir(exist_ok=True, parents=True)
+    build = Path("build/experimental") / profile.folder if profile.folder else Path("build")
+    merged = (build / "esp32/Orbit_Display.ino.merged.bin").read_bytes()
+    regions = {
+        0: (build / "firmware/Orbit_Display.ino.bootloader.bin"),
+        0x8000: (build / "firmware/Orbit_Display.ino.partitions.bin"),
+        0xe000: core / "tools/partitions/boot_app0.bin",
+        0x10000: (build / "firmware/Orbit_Display.ino.bin"),
+    }
+    private_paths = (b"/Users/", b"/home/", os.fsencode(Path.cwd()) + b"/")
+    for offset, source in regions.items():
+        data = source.read_bytes()
+        if not data or data != merged[offset:offset + len(data)]:
+            raise SystemExit(f"Flash mismatch at {offset:#x} for {source.name}")
+        if any(prefix in data for prefix in private_paths):
+            raise SystemExit(f"Local build path in {source.name}. Rebuild with path remapping.")
+        shutil.copyfile(source, dest / source.name)
 
 # Scan inside compressed Python bytecode too. A plain search of the ZIP misses it.
 for tool in ("OrbitBridge", "esptool"):

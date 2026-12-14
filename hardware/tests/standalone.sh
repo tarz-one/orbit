@@ -28,12 +28,19 @@ cxx=(c++ -std=c++17 -O2 -I"$temp" -Itests/sim -IOrbit_Display -pthread)
 "${cxx[@]}" -c Orbit_Display/sketch_runtime.cpp -o "$temp/runtime.o"
 "${cxx[@]}" tests/sketch.cpp "$temp/runtime.o" "$temp/libjs.a" -o "$temp/raster"
 "${cxx[@]}" tests/sim/board.cpp Orbit_Display/standalone.cpp "$temp/runtime.o" "$temp/libjs.a" "${libs[@]}" -o "$temp/board"
+"${cxx[@]}" tests/panel_fit.cpp -o "$temp/fit"
+"$temp/fit"
+"${cxx[@]}" tests/cst9217.cpp -o "$temp/touch"
+"$temp/touch"
+"${cxx[@]}" tests/usb_sketch.cpp -o "$temp/usb"
+"$temp/usb"
+cp ../gallery/focus-timer.js "$temp/"
 python3 -B - "$temp/raster" <<'PY'
 from pathlib import Path
 import json, sys, subprocess
 gallery = Path("../gallery")
 items = json.loads((gallery/"gallery.json").read_text())
-subprocess.run([sys.argv[1], *(gallery/(i["file"]+".js") for i in items if i["standalone"])], check=True)
+subprocess.run([sys.argv[1], "boards/board-check.js", *(gallery/(i["file"]+".js") for i in items if i["standalone"])], check=True)
 PY
 cd "$temp"
 mkdir -p orbit-gif-v1
@@ -51,3 +58,6 @@ ORBIT_TEST_PANIC=1 ./board panic
 ./board install
 echo damaged >orbit-gif-v1/sketch-b.js
 ./board invalid
+./board focus
+mv focus-timer.js original-offline.js
+./board focus-restore

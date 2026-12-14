@@ -18,7 +18,7 @@ BRIDGE = APP / "bridge"
 NOTICES = APP / "Licenses"
 PY = "3.13.17"
 WEB = "1.0.4370.26"
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 
 
 def download(url, digest):
@@ -55,14 +55,16 @@ def package():
     shutil.copy2("windows/README.md", APP)
     # Pin the exact firmware shipped in the Mac app and copy only named files.
     board = download(
-        "https://github.com/tarz-one/orbit/releases/download/v0.13.0/Orbit-Firmware-12-build-resources.tar.gz",
-        "6a4c758656dfb36016b279ebb75584fc6f3d8f2cca71d07c25e25f0a2926d35a")
+        "https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Firmware-0.13.1-build-resources.tar.gz",
+        "5b00be05fd94d08a64517c4bfc13945ed5ba1c70ca2374914208017abe6ee878")
     with tarfile.open(board, "r:gz") as z:
-        (BRIDGE / "firmware").mkdir()
-        for name in ("bridge/LVGL-LICENCE.txt", "Licenses/esptool-5.0.2.tar.gz",
-                     "bridge/firmware/Orbit_Display.ino.bootloader.bin",
-                     "bridge/firmware/Orbit_Display.ino.partitions.bin",
-                     "bridge/firmware/Orbit_Display.ino.bin", "bridge/firmware/boot_app0.bin"):
+        names = ["bridge/LVGL-LICENCE.txt", "Licenses/esptool-5.0.2.tar.gz"]
+        for directory in ("bridge/firmware", "bridge/firmware/waveshare-1.75"):
+            (APP / directory).mkdir()
+            names.extend(directory + "/" + file for file in (
+                "Orbit_Display.ino.bootloader.bin", "Orbit_Display.ino.partitions.bin",
+                "Orbit_Display.ino.bin", "boot_app0.bin"))
+        for name in names:
             (APP / name).write_bytes(z.extractfile(name).read())
     python = download(f"https://www.python.org/ftp/python/{PY}/python-{PY}-embed-amd64.zip",
                       "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38")

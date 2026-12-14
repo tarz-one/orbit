@@ -101,3 +101,11 @@ summary{cursor:pointer;font-weight:550}
   .mode-choice{font-size:11px}
   .sim-hint{margin-top:26px}
 }
+.flash-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:20px;margin:18px 0 8px}
+.flash-row div{margin-right:auto}
+.flash-row :is(h3,p){margin:0}
+.flash-row select{max-width:100%}
+.board-help{margin-top:18px;font-size:14px;overflow-wrap:anywhere}
+.board-help summary{color:var(--blue);font-weight:600;cursor:pointer}
+#board-note[data-risk=true],#risk-label{color:var(--warning)}
+#firmware-status{color:var(--blue)}

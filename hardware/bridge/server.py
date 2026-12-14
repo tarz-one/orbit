@@ -238,7 +238,7 @@ def make_handler(args):
                 return
             try:
                 frame = self.path == "/studio/sketch/frame"
-                install = self.path == "/studio/sketch/install"
+                install = self.path in ("/studio/sketch/install", "/studio/usb/install")
                 is_upload = self.path == "/studio/import" or frame
                 length = int(self.headers.get("Content-Length", "0"))
                 expected = "application/octet-stream" if is_upload else "application/json"
@@ -262,6 +262,8 @@ def make_handler(args):
                 if self.path == "/studio/config":
                     editing_asset = value.pop("editingAsset", None)
                     result = studio.apply(value, destination, preview_source, editing_asset)
+                elif self.path in ("/studio/usb/status", "/studio/usb/setup", "/studio/usb/install"):
+                    result = studio.usb_sketch(self.path.rsplit("/", 1)[1], value)
                 elif install:
                     result = studio.install_sketch(value.get("source"), destination, preview_source)
                 elif self.path == "/studio/sketch/start":

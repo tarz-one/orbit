@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "build/Orbit Studio.app"
@@ -36,18 +37,25 @@ class PackagedTests(unittest.TestCase):
     def test_packaged_flash_images(self):
         # No serial endpoint and no write-flash command. Reassemble all four segments offline.
         esp = [*PYTHON, "-m", "esptool"] if WINDOWS else [TOOLS / "esptool/esptool"]
-        fw = BUNDLE / "bridge/firmware"
-        result = self.home / "merged.bin"
-        cmd = [*esp, "--chip", "esp32s3", "merge-bin", "-o", result, "--pad-to-size", "16MB",
-               "0x0", fw / "Orbit_Display.ino.bootloader.bin",
-               "0x8000", fw / "Orbit_Display.ino.partitions.bin",
-               "0xe000", fw / "boot_app0.bin", "0x10000", fw / "Orbit_Display.ino.bin"]
-        subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
-        if WINDOWS:
-            self.assertEqual(hashlib.sha256(result.read_bytes()).hexdigest(),
-                             "4755998f208eb08991dc67af2127dbb412d8a35ec24ae972ebdde2ebdc3a1cd1")
-        else:
-            self.assertEqual(result.read_bytes(), (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
+        for folder, expected in (
+            ("", "99c7046e24b8af8ef1fd235a942c7b21d68e7b2b8cd4b5793214963468cb5cff"),
+            ("waveshare-1.75", "385a67c8a65b7f2bf32f764127f7d01902779ebd6e1453f4eda6fd6ac48b99e6"),
+        ):
+            with self.subTest(folder=folder):
+                fw = BUNDLE / "bridge/firmware" / folder
+                result = self.home / (folder + "merged.bin")
+                cmd = [*esp, "--chip", "esp32s3", "merge-bin", "-o", result, "--pad-to-size", "16MB",
+                       "0x0", fw / "Orbit_Display.ino.bootloader.bin",
+                       "0x8000", fw / "Orbit_Display.ino.partitions.bin",
+                       "0xe000", fw / "boot_app0.bin", "0x10000", fw / "Orbit_Display.ino.bin"]
+                subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
+                if WINDOWS:
+                    self.assertEqual(hashlib.sha256(result.read_bytes()).hexdigest(), expected)
+                else:
+                    build = ROOT / "build"
+                    if folder:
+                        build = build / "experimental" / folder
+                    self.assertEqual(result.read_bytes(), (build / "esp32/Orbit_Display.ino.merged.bin").read_bytes())
 
     def test_fresh_install(self):
         with socket.socket() as sock:
@@ -84,7 +92,18 @@ class PackagedTests(unittest.TestCase):
             for marker in (b"__CHROME__", b"__SKETCH_JS__", b"__PLANET__", b"__GALLERY__"):
                 self.assertNotIn(marker, page)
         editor = get("/sketches")
-        self.assertIn(b"Install on display", editor)
+        self.assertIn(b"Install via USB", editor)
+        self.assertIn(b"Install over Wi-Fi", editor)
+        self.assertIn(b"Test connection", get("/setup"))
+        boards = json.loads(get("/firmware/status"))["boards"]
+        self.assertEqual([(b["model"], b["experimental"], b["available"]) for b in boards],
+                         [("ESP32-S3-Touch-AMOLED-1.43", False, True), ("ESP32-S3-Touch-AMOLED-1.75", True, True)])
+        for action in ("install", "status", "setup"):
+            with self.assertRaises(HTTPError) as failure:
+                get("/studio/usb/" + action, {"port": "/invalid", "source": "x" * 4000 if action == "install" else ""})
+            self.assertEqual(failure.exception.code, 400)
+            self.assertIn(b"USB data cable", failure.exception.read())
+            failure.exception.close()
         self.assertIn(b"Tidepool", editor)
         self.assertIn(b"Focus timer", editor)
         with urlopen(base + "/sketch-worker.js", timeout=5) as worker:

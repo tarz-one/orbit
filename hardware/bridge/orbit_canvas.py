@@ -101,7 +101,7 @@ class Wire:
                         result = json.loads(row[start + 6 :])
                     except ValueError:
                         continue
-                    if result.get("protocol") == 1 and MAC.fullmatch(str(result.get("mac", ""))):
+                    if isinstance(result, dict) and result.get("protocol") == 1 and MAC.fullmatch(str(result.get("mac", ""))):
                         return result
             if len(raw) > 4096:
                 raw.clear()
@@ -161,7 +161,7 @@ class Canvas:
         self.path = Path(support) / "canvas.json"
         self.studio = studio
         self.lock = threading.RLock()
-        self.usb_lock = threading.Lock()
+        self.usb_lock = studio.usb_lock
         self.devices = {}
         self.usb = {}
         self.guide = None

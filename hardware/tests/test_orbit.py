@@ -396,3 +396,32 @@ class OrbitTests(unittest.TestCase):
             self.app.update_firmware(req)
             wait_until(lambda: self.app.firmware["state"] == "done")
             self.assertEqual(calls.count("upload"), 1)
+
+    def test_verified_and_experimental_images_are_separate(self):
+        from board_profiles import confirmed_profile, DEFAULT
+        exp = "ESP32-S3-Touch-AMOLED-1.75"
+        for model in ("../", exp + "C", "any", None, DEFAULT + "C"):
+            with self.assertRaises(ValueError):
+                confirmed_profile({"model": model, "experimental": True})
+        for risk in (None, False, 1, "true"):
+            with self.assertRaisesRegex(ValueError, "experimental"):
+                confirmed_profile({"model": exp, "experimental": risk})
+        self.assertTrue(confirmed_profile({"model": exp, "experimental": True}).experimental)
+        for model, folder in [(DEFAULT, ""), (exp, "waveshare-1.75")]:
+            cmd = self.app.flash_command("COM12", model)
+            root = BUNDLE / "firmware" / folder
+            self.assertEqual(Path(cmd[-1]), root / "Orbit_Display.ino.bin" if "write-flash" in cmd else root)
+            self.assertTrue(self.app.firmware_ready(model))
+
+    def test_usb_lock_and_disconnected_port_block_io(self):
+        with patch.object(self.app, "ports", return_value=[{"port": "COM12"}]), patch("orbit_canvas.Wire") as wire:
+            with self.assertRaisesRegex(ValueError, "Reconnect"):
+                self.app.usb_sketch("status", {"port": "COM9"})
+            with self.app.canvas.usb_lock:
+                with self.assertRaisesRegex(ValueError, "busy"):
+                    self.app.usb_sketch("status", {"port": "COM12"})
+            self.app.live = True
+            with self.assertRaisesRegex(ValueError, "Stop Live"):
+                self.app.usb_sketch("install", {"port": "COM12"})
+            self.assertFalse(self.app.usb_lock.locked())
+            wire.assert_not_called()

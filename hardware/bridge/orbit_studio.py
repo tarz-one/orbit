@@ -18,6 +18,8 @@ import time
 import zlib
 
 import media
+import usb_sketch
+from board_profiles import DEFAULT, PROFILES, confirmed_profile
 
 MODES = ["usage", "nucleus", "liquid", "sigil", "entity", "organism", "gravity", "gif"]
 LIMITS = {
@@ -167,6 +169,7 @@ class Studio:
         self.config = dict(DEFAULTS)
         self.draft = dict(DEFAULTS)
         self.canvas = None
+        self.usb_lock = threading.Lock()
         self.target = "auto"
         self.configs = {}
         self.preview_drafts = {}
@@ -1210,8 +1213,27 @@ class Studio:
                 temp.unlink(missing_ok=True)
             return encoded
 
-    def flash_command(self, port):
-        folder = self.resources / "firmware"
+    def usb_sketch(self, action, data):
+        from orbit_canvas import Wire, WireError
+
+        port = data.get("port")
+        if action not in ("status", "install", "setup") or port not in [row["port"] for row in self.ports()]:
+            raise ValueError("Reconnect your display with a USB data cable and check USB again.")
+        with self.lock:
+            if self.firmware["state"] == "working" or not self.usb_lock.acquire(blocking=False):
+                raise ValueError("USB is busy. Finish the other operation and try again.")
+        try:
+            if action != "status" and (self.live or self.video.status()["active"]):
+                raise ValueError("Stop Live or streaming before using USB.")
+            with Wire(port) as wire:
+                return usb_sketch.control(wire, action, data)
+        except (OSError, WireError):
+            raise ValueError("Close any serial monitor, reconnect USB and try again.") from None
+        finally:
+            self.usb_lock.release()
+
+    def flash_command(self, port, model=DEFAULT):
+        folder = self.resources / "firmware" / PROFILES[model].folder
         if not FLASHER:
             return [str(CLI), "upload", "--fqbn", FQBN, "--port", port, "--input-dir", str(folder)]
         return [
@@ -1225,8 +1247,8 @@ class Studio:
             "0x10000", str(folder / "Orbit_Display.ino.bin"),
         ]
 
-    def firmware_ready(self):
-        folder = self.resources / "firmware"
+    def firmware_ready(self, model=DEFAULT):
+        folder = self.resources / "firmware" / PROFILES[model].folder
         return CLI.is_file() and (not FLASHER or (folder / "boot_app0.bin").is_file()) and all(
             (folder / ("Orbit_Display.ino" + ext + ".bin")).is_file()
             for ext in ("", ".bootloader", ".partitions")
@@ -1274,7 +1296,9 @@ class Studio:
     def firmware_status(self):
         with self.lock:
             result = dict(self.firmware)
-        result["available"] = self.firmware_ready()
+        result["boards"] = [dict(model=p.model, experimental=p.experimental,
+                                 available=self.firmware_ready(p.model)) for p in PROFILES.values()]
+        result["available"] = any(p["available"] for p in result["boards"])
         if not result["available"]:
             result["message"] = ("Missing USB tools or firmware. Reinstall Orbit Studio."
                                  if FLASHER else "Check Arduino CLI and rebuild Orbit with firmware.")
@@ -1288,14 +1312,14 @@ class Studio:
         port = data.get("port")
         if port not in [p["port"] for p in self.ports()]:
             raise ValueError("Reconnect the ESP32 display with USB and choose it again")
-        if not self.firmware_ready():
+        profile = confirmed_profile(data)
+        if not self.firmware_ready(profile.model):
             raise ValueError("This Orbit build is missing display firmware.")
-        if data.get("model") != "ESP32-S3-Touch-AMOLED-1.43":
-            raise ValueError("Confirm the exact Waveshare board model first.")
         with self.lock:
             if self.firmware["state"] == "working":
                 raise ValueError("A display update is already running")
-            self.video.stop()
+            if not self.usb_lock.acquire(blocking=False):
+                raise ValueError("Finish the current USB operation first.")
             self.firmware = {
                 "state": "working",
                 "message": "Updating display… Keep USB connected.",
@@ -1304,13 +1328,14 @@ class Studio:
 
         def run():
             try:
+                self.video.stop()
                 heading = None
                 if port_present(port):
                     from orbit_canvas import read_flat_heading, restore_flat_heading
 
                     heading = read_flat_heading(port)
                 result = self.runner(
-                    self.flash_command(port),
+                    self.flash_command(port, profile.model),
                     capture_output=True,
                     text=True,
                     timeout=120,
@@ -1320,7 +1345,7 @@ class Studio:
                     raise ValueError(
                         "Update failed. Close Arduino’s Serial Monitor, reconnect USB, and retry. If needed, hold BOOT while connecting."
                     )
-                message = "Display updated. It is restarting and reconnecting."
+                message = "Display updated. After restart, open Sketches to install via USB or open Wi-Fi setup here."
                 if heading:
                     message = (
                         "Display updated with its tabletop heading restored."
@@ -1337,6 +1362,9 @@ class Studio:
                         if isinstance(error, ValueError)
                         else "The update timed out. Reconnect USB and retry.",
                     }
+
+            finally:
+                self.usb_lock.release()
 
         threading.Thread(target=run, daemon=True).start()
         return dict(self.firmware)

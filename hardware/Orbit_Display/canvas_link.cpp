@@ -2,6 +2,10 @@
 #include "canvas_scene.h"
 #include "lcd_bsp.h"
 #include "usage_network.h"
+#include "usb_sketch.h"
+#include "standalone.h"
+#include "visual_app.h"
+#include <esp_heap_caps.h>
 #include "peer_delivery.h"
 #include <Arduino.h>
 #include <HWCDC.h>
@@ -308,7 +312,7 @@ void publish(uint32_t now) {
 int nibble(char c) { if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;return -1; }
 void status(uint32_t now) {
   publish(now);auto v=canvas_view();
-  console.printf("ORBIT {\"protocol\":1,\"firmware\":10,\"layout\":1,\"mac\":\"%02x%02x%02x%02x%02x%02x\",\"side\":%d,\"mode\":%u,\"gap\":%u,\"channel\":%u,\"fresh\":%u,\"near\":%u,\"joined\":%u,\"rssi\":%d,\"received\":%lu,\"launches\":%lu,\"phase\":%lu,\"frames\":%lu,\"panel\":\"%s\",\"swapped\":%u,\"peerLayout\":%u,\"peerSwapped\":%u,\"layoutId\":%lu,\"motion\":%u,\"angle\":%d,\"az\":%d,\"peerMotion\":%u,\"peerAngle\":%d,\"work\":%u,\"tuning\":%u,\"artRevision\":%lu,\"peerWork\":%d,\"peerTuning\":%d,\"artClock\":%lu,\"pulseAge\":%u,\"pulseSide\":%u,\"pulseX\":%u,\"pulseY\":%u,\"guide\":%u,\"peerGuide\":%u,\"peerAlignment\":%u,\"peerAligned\":%u,\"trim0\":%d,\"trim1\":%d,\"shift\":%d,\"guideGap\":%u,\"alignmentId\":%lu,\"homeHeading\":%d,\"clockError\":%d}\n",
+  console.printf("ORBIT {\"protocol\":1,\"firmware\":" ORBIT_FIRMWARE_VERSION ",\"layout\":1,\"mac\":\"%02x%02x%02x%02x%02x%02x\",\"side\":%d,\"mode\":%u,\"gap\":%u,\"channel\":%u,\"fresh\":%u,\"near\":%u,\"joined\":%u,\"rssi\":%d,\"received\":%lu,\"launches\":%lu,\"phase\":%lu,\"frames\":%lu,\"panel\":\"%s\",\"swapped\":%u,\"peerLayout\":%u,\"peerSwapped\":%u,\"layoutId\":%lu,\"motion\":%u,\"angle\":%d,\"az\":%d,\"peerMotion\":%u,\"peerAngle\":%d,\"work\":%u,\"tuning\":%u,\"artRevision\":%lu,\"peerWork\":%d,\"peerTuning\":%d,\"artClock\":%lu,\"pulseAge\":%u,\"pulseSide\":%u,\"pulseX\":%u,\"pulseY\":%u,\"guide\":%u,\"peerGuide\":%u,\"peerAlignment\":%u,\"peerAligned\":%u,\"trim0\":%d,\"trim1\":%d,\"shift\":%d,\"guideGap\":%u,\"alignmentId\":%lu,\"homeHeading\":%d,\"clockError\":%d}\n",
     own[0],own[1],own[2],own[3],own[4],own[5],v.assigned?int(v.side):-1,v.mode,v.gap,v.channel,
     v.fresh,v.nearby,v.joined,v.rssi,(unsigned long)v.received,(unsigned long)v.launches,(unsigned long)v.phase,
     (unsigned long)lcd_completed_frame_count(),lcd_driver_name(),v.swapped,v.peerLayout,v.peerSwapped,(unsigned long)v.layoutId,
@@ -318,7 +322,26 @@ void status(uint32_t now) {
     v.alignment.correction.rotation[0],v.alignment.correction.rotation[1],v.alignment.correction.shift,v.alignment.gap,
     (unsigned long)v.alignmentId,v.homeHeading,v.clockError);
 }
+UsbSketch upload;
+char* allocateSketch(size_t size){
+  return static_cast<char*>(heap_caps_malloc(size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+}
 void usbCommand(const char* line,uint32_t now) {
+  if(!strcmp(line,"ORBIT SETUP") || !strcmp(line,"ORBIT SKETCH") || !strncmp(line,"ORBIT SKETCH ",13)){
+    bool ok=true;
+    if(!strcmp(line,"ORBIT SETUP"))orbit_open_setup();
+    else if(!strncmp(line,"ORBIT SKETCH ",13))
+      ok=upload.receive(line+13,now,allocateSketch,heap_caps_free,orbit_usb_submit);
+    char phase[86];standalone::report(phase);
+    console.printf("ORBIT {\"protocol\":1,\"firmware\":" ORBIT_FIRMWARE_VERSION ",\"mac\":\"%02x%02x%02x%02x%02x%02x\","
+                   "\"ok\":%u,\"offset\":%u,\"setup\":%u,\"touches\":%lu,\"sketch\":\"%s\","
+                   "\"stage\":\"%s\",\"block\":%u,\"psram\":%u}\n",
+                   own[0],own[1],own[2],own[3],own[4],own[5],unsigned(ok),upload.offset(),
+                   unsigned(orbit_setup_active()),(unsigned long)orbit_touch_count(),phase,
+                   standalone::diagnostic(),unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
+                   unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+    return;
+  }
   if(!strcmp(line,"ORBIT DELIVERY")){
     char health[112];peer_delivery_status(health);
     console.printf("ORBIT {\"protocol\":1,\"mac\":\"%02x%02x%02x%02x%02x%02x\",%s}\n",
@@ -326,7 +349,7 @@ void usbCommand(const char* line,uint32_t now) {
   }
   if(!strcmp(line,"ORBIT PLAYBACK")){
     char shown[96];usage_network_presentation(shown);
-    console.printf("ORBIT {\"protocol\":1,\"firmware\":10,\"mac\":\"%02x%02x%02x%02x%02x%02x\",\"presented\":\"%s\"}\n",
+    console.printf("ORBIT {\"protocol\":1,\"firmware\":" ORBIT_FIRMWARE_VERSION ",\"mac\":\"%02x%02x%02x%02x%02x%02x\",\"presented\":\"%s\"}\n",
       own[0],own[1],own[2],own[3],own[4],own[5],shown);return;
   }
   if(!strcmp(line,"ORBIT STATE")) {status(now);return;}
@@ -387,6 +410,7 @@ void usbCommand(const char* line,uint32_t now) {
   console.println("ORBIT ERROR command");
 }
 void serialTick(uint32_t now) {
+  upload.expire(now,heap_caps_free);
   static char line[108]; static size_t used=0; static bool discard=false;
   for(int i=0;i<150&&console.available();++i) {
     const int c=console.read();

@@ -25,8 +25,8 @@ __ORBIT_STYLE__
 .lab .action>button:first-of-type{margin-left:auto}
 .lab-top select{max-width:160px}
 #collection{display:flex;align-items:center;gap:6px}
-#library{color:var(--ink);background:var(--paper);width:min(880px,94vw);max-height:93vh;padding:26px 30px;border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 75px #0004}
-#library::backdrop{background:#060a16a6;backdrop-filter:blur(7px)}
+#usb-dialog,#library{color:var(--ink);background:var(--paper);width:min(880px,94vw);max-height:93vh;padding:26px 30px;border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 75px #0004}
+#usb-dialog::backdrop,#library::backdrop{background:#060a16a6;backdrop-filter:blur(7px)}
 #library h2{font-size:30px}
 #library .readout{border-bottom:1px solid var(--line);padding-bottom:16px}
 #library .readout span{color:var(--muted);font:12px var(--mono)}
@@ -50,22 +50,45 @@ __ORBIT_STYLE__
 @media(max-width:670px){#shelf{grid-template-columns:1fr 1fr}#library{padding:16px}#shelf button{display:flex;flex-direction:column;align-items:flex-start}.lab-top .tools{flex-wrap:wrap}}
 #code-title{margin:5px 0 0}
 @media(max-width:840px){.lab{grid-template-columns:1fr}.rim{width:min(62vw,340px)}.lab-top{gap:14px}.lab-top .tools{gap:7px}}
+#usb-dialog{width:min(465px,94vw);padding:28px}
+#usb-dialog h2{font-size:26px;margin:0}
+#usb-dialog p{font-size:14px;line-height:1.5;margin:12px 0 18px}
+#usb-dialog .tools{flex-wrap:nowrap}
+#usb-port{min-width:0;flex:1;max-width:none}
+#usb-message{color:var(--blue);margin:18px 0;min-height:3em}
+#usb-message[data-error=true]{color:var(--warning)}
+#usb-code{display:block;margin:10px 0 16px;color:var(--blue);font:600 34px var(--mono);letter-spacing:.12em}
+#usb-dialog footer{display:flex;justify-content:flex-end;gap:10px}
+#geometry{max-width:420px;margin:16px auto}
+#geometry .tools{flex-wrap:wrap}
+#geometry input{width:76px;padding:7px}
+#geometry select{max-width:135px}
+.rim.custom{padding:6px;border-radius:15px}
+.custom .glass{background:black;display:grid;place-items:center;border-radius:10px}
+.custom #art{box-shadow:none}
 </style><body>__CHROME__
 <main>
   <div class="lab-top">
     <div class="tools"><button id="collection" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="4" cy="4" r="2.6"/><circle cx="12" cy="4" r="2.6"/><circle cx="4" cy="12" r="2.6"/><circle cx="12" cy="12" r="2.6"/></svg>Gallery</button>
     <select id="examples" aria-label="Starter sketch"><option value="draft" hidden>My draft</option></select>
     <button id="open">Import .js</button><input type="file" accept=".js,.txt" id="source" hidden></div>
-    <div class="tools"><select id="target" aria-label="Sketch destination" hidden></select><button id="stream" disabled>Stream sketch</button><button id="install" class="primary" disabled>Install on display</button></div>
+    <div class="tools"><select id="target" aria-label="Sketch destination" hidden></select><button id="stream" disabled>Stream sketch</button><button id="install" disabled hidden>Install over Wi-Fi</button><button id="usb" class="primary" disabled>Install via USB</button></div>
   </div>
   <p id="install-status" role="status"></p>
   <div class="lab">
     <section class="lab-face" aria-label="Interactive sketch preview">
-      <div class="rim"><canvas aria-label="Tap or drag to interact with the sketch" width="384" height="384" id="art"></canvas></div>
+      <div class="rim"><div class="glass"><canvas aria-label="Tap or drag to interact with the sketch" width="384" height="384" id="art"></canvas></div></div>
       <p id="gesture">Drag to gather the swarm. Tap to scatter it.</p>
       <div class="tools"><button id="tap">Tap center</button><button id="pause">Pause</button></div>
       <p id="connection" role="status">Local preview</p>
       <span id="capability"></span>
+      <details id="geometry"><summary>Preview a different panel</summary>
+        <div class="tools"><select id="shape" aria-label="Panel shape"><option value="round">Round</option><option value="rect">Rectangle</option></select>
+        <input type="number" id="pw" min="64" max="4096" value="466" aria-label="Panel width in pixels">
+        <span id="by" hidden>×</span><input type="number" id="ph" min="64" max="4096" value="466" hidden aria-label="Panel height in pixels"><span>px</span></div>
+        <p id="fit" role="status"></p><button id="reset-size">Reset preview</button>
+        <p>Layout preview only. The sketch stays round. This does not change firmware or enable a new board.</p>
+      </details>
 
     </section>
     <section>
@@ -77,12 +100,20 @@ __ORBIT_STYLE__
       <details><summary>How to build a sketch</summary>
         <p>Orbit runs your JavaScript once per frame. Draw with <code>ctx</code>, a Canvas 2D context. The circle is 192 pixels across and centered at (96, 96). Use <code>state</code> to remember values between frames.</p>
         <p><code>input</code> includes time and dt in seconds, x and y in pixels, pressed, tap, tiltX and tiltY. Local data passes JSON into <code>input.data</code> when enabled.</p>
-        <p>Copy your code into a .js file to share it. One draft is saved on this computer. <b>Install on display</b> saves one sketch on each selected board with firmware 12. Tap the center only if its code matches. Rebooting starts the sketch again from the beginning. Hold for three seconds or send a mode to return to the previous workspace. Only install code you trust.</p>
+        <p>Copy your code into a .js file to share it. One draft is saved on this computer. <b>Install via USB</b> saves one sketch without Wi-Fi. Use <b>Install over Wi-Fi</b> for paired displays or groups. Tap the center only if its code matches. Rebooting starts the sketch again from the beginning. Hold for three seconds or send a mode to return to the previous workspace. Only install code you trust.</p>
         <p>Offline sketches support circles, lines, rectangles, basic text and hex or HSL colors. Keep scripts under 16 KB. Stream for browser effects and local data. Your computer must stay connected while streaming. Firmware 11 adds touch and tilt from the first display in the group.</p>
       </details>
     </section>
   </div>
 </main>
+<dialog id="usb-dialog" aria-labelledby="usb-title">
+  <h2 id="usb-title">Install via USB</h2>
+  <p class="note">Use a data cable and a display flashed from Orbit Studio 0.13.1 or later. Wi-Fi is optional.</p>
+  <div class="tools"><select id="usb-port" aria-label="USB destination"></select><button id="usb-refresh">Refresh</button></div>
+  <p id="usb-message" role="status"></p><output id="usb-code" aria-label="Match this code"></output>
+  <p class="note">Approval replaces the saved sketch on this display. Only install code you trust.</p>
+  <footer><button id="usb-close">Close</button><button class="primary" id="usb-send" disabled>Check display</button></footer>
+</dialog>
 <dialog id="library" aria-labelledby="gallery-name">
   <div class="readout"><h2 id="gallery-name">Sketch gallery</h2><button id="close-library" class="close" aria-label="Close gallery">×</button></div>
   <div id="shelf"></div>

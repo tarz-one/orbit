@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include <math.h>
 #include <new>
+#include <atomic>
 #include <stdio.h>
 
 extern "C" const lv_font_t usage_font_18;
@@ -65,6 +66,7 @@ uint32_t pressSince=0;
 int activeMode=1;
 bool showingCanvas=false;
 bool held=true,pressEntering=true,imuReady=false;
+std::atomic<uint32_t> touchCount{0};
 bool aligning=false,alignedHint=false;
 uint32_t alignedAt=0;
 uint8_t imuAddress=0x6b,imuFailures=0;
@@ -158,7 +160,7 @@ void render(lv_event_t* event) {
 void touch(lv_event_t* event) {
   auto code=lv_event_get_code(event);lv_indev_t* dev=lv_indev_get_act();if(!dev)return;
   lv_point_t point;lv_indev_get_point(dev,&point);
-  if(code==LV_EVENT_PRESSED)confirmingTouch=installing;
+  if(code==LV_EVENT_PRESSED){++touchCount;confirmingTouch=installing;}
   if(confirmingTouch) {
     if(code==LV_EVENT_RELEASED && installing && point.x>95 && point.x<371 && point.y>140 && point.y<330)
       standalone::approve();
@@ -462,6 +464,7 @@ void tick(lv_timer_t* timer) {
   }
 }
 }
+extern "C" uint32_t orbit_touch_count(){return touchCount.load();}
 extern "C" void visual_app_init() {
   screen=lv_scr_act();lv_obj_remove_style_all(screen);lv_obj_set_style_bg_color(screen,lv_color_black(),0);lv_obj_set_style_bg_opa(screen,255,0);
   lv_obj_clear_flag(screen,LV_OBJ_FLAG_SCROLLABLE);lv_obj_add_flag(screen,LV_OBJ_FLAG_CLICKABLE);

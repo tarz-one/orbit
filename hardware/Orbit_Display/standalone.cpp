@@ -26,6 +26,13 @@ struct Sample {
 };
 QueueHandle_t jobs=nullptr,frames=nullptr,samples=nullptr;
 TaskHandle_t task=nullptr;
+std::atomic<const char*> detail{"idle"};
+#ifdef ESP_PLATFORM
+// The stack must remain accessible while writing flash. Reserve it in internal
+// RAM before LVGL, Wi-Fi and media buffers can fragment the heap.
+alignas(16) StackType_t workerStack[32768 / sizeof(StackType_t)];
+StaticTask_t workerControl;
+#endif
 std::atomic<bool> active{false}, exitRequested{false}, confirmed{false}, busy{false};
 std::atomic<uint32_t> generation{0};
 portMUX_TYPE guard=portMUX_INITIALIZER_UNLOCKED;
@@ -96,12 +103,14 @@ void worker(void*) {
             bool restoring=!job.source;
             bool valid=ready && (restoring?readFile(job):matches(job));
             notice("testing",job.record.id);
-            bool ok=valid && job.generation==generation && vm.start(job.source,job.length);
+            detail=ready?"source":"preferences";
+            bool ok=valid && job.generation==generation;
+            if(ok){detail="runtime";ok=vm.start(job.source,job.length);}
             // Test initial frames before replacing a known-good saved program.
             auto* trial=static_cast<uint16_t*>(heap_caps_malloc(sketches::bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
-            ok=ok && trial && vm.draw({},trial) && vm.draw({.05,.05},trial);
+            if(ok){detail=trial?"draw":"pixels";ok=trial && vm.draw({},trial) && vm.draw({.05,.05},trial);}
             heap_caps_free(trial);
-            if(ok && !restoring)ok=commit(job,prefs);
+            if(ok && !restoring){detail="save";ok=commit(job,prefs);}
             heap_caps_free(job.source);job.source=nullptr;
             if(ok && job.generation==generation) {
                 running=true;
@@ -123,6 +132,7 @@ void worker(void*) {
             std::clamp(sample.tiltX,-1.f,1.f),std::clamp(sample.tiltY,-1.f,1.f)};
         previous=now;lastTap=sample.taps;
         auto* buffer=static_cast<uint8_t*>(heap_caps_malloc(sketches::bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+        detail="frame";
         if(!buffer || !vm.draw(in,reinterpret_cast<uint16_t*>(buffer))) {
             heap_caps_free(buffer);vm.stop();prefs.remove(last);
             running=false;active=false;notice("failed",job.record.id);busy=false;
@@ -142,9 +152,18 @@ void start(Job job,uint32_t revision) {
     anchor=revision; job.generation=generation;
     busy=true;
     notice("testing",job.record.id);
-    if(!task && jobs && frames && samples)
+    if(!task && jobs && frames && samples) {
+#ifdef ESP_PLATFORM
+        task=xTaskCreateStaticPinnedToCore(worker,"orbit-js",sizeof(workerStack),nullptr,
+                                           1,workerStack,&workerControl,1);
+#else
         xTaskCreatePinnedToCore(worker,"orbit-js",32768,nullptr,1,&task,1);
-    if(!task || !orbitStorageReady() || xQueueSend(jobs,&job,0)!=pdTRUE) {
+#endif
+    }
+    detail=task?"filesystem":"task";
+    const bool ready=task && orbitStorageReady();
+    if(ready)detail="queue";
+    if(!ready || xQueueSend(jobs,&job,0)!=pdTRUE) {
         heap_caps_free(job.source);notice("storage",job.record.id);busy=false;
     }
 }
@@ -188,6 +207,7 @@ void tick(uint32_t revision) {
     } else return;
     waiting={};promptCode("      ");
 }
+const char* diagnostic(){return detail.load();}
 void report(char (&out)[86]) {
     portENTER_CRITICAL(&guard);memcpy(out,status,sizeof(status));portEXIT_CRITICAL(&guard);
 }

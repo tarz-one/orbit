@@ -1,6 +1,6 @@
 # Orbit community sketch gallery
 
-Open **Sketches → Gallery** in [Orbit Studio](https://github.com/tarz-one/orbit/releases/tag/v0.13.0) to try these six starters. The first five run on the display with firmware 12. **Usage meter** takes live data from your computer.
+Open **Sketches → Gallery** in [Orbit Studio](https://github.com/tarz-one/orbit/releases/tag/v0.13.1) to try these six starters. The first five run on the display with firmware 12. **Usage meter** takes live data from your computer.
 
 ![The six starter sketches in Orbit Studio](../hardware/gallery.png)
 
@@ -15,7 +15,7 @@ Open **Sketches → Gallery** in [Orbit Studio](https://github.com/tarz-one/orbi
 
 ## Try a new sketch
 
-Open a source link and choose **Download raw file**. In Orbit, choose **Import .js**, review the source, then **Run sketch**. Use **Install on display** to save a compatible sketch, or **Stream sketch** to keep rendering on the computer. [Installation and drawing guide](../hardware/SKETCHES.md).
+Open a source link and choose **Download raw file**. In Orbit, choose **Import .js**, review the source, then **Run sketch**. Use **Install via USB** or **Install over Wi-Fi** to save a compatible sketch, or **Stream sketch** to keep rendering on the computer. [Installation and drawing guide](../hardware/SKETCHES.md).
 
 ## Contribute a sketch
 

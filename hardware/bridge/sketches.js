@@ -60,6 +60,10 @@ function installState() {
   const offline=rows.some(r=>r.sync==="offline");
   const anyOld=rows.some(r=>!r.device || r.device.version<12 || !r.device.standalone);
   const anyBusy=rows.some(r=>["queued","confirm","testing"].includes(r.install?.phase));
+  $("usb").disabled=!!(session || submitting || !eligible || !worker || !frames || paused ||
+    $("data").checked || status?.live || status?.video.active);
+  $("install").hidden=!rows.length;
+  $("stream").hidden=!session && !status?.targets.length;
   $("install").disabled=!!(session || submitting || offline || anyOld || anyBusy || !eligible || !worker || !frames || paused ||
       !rows.length || $("data").checked || status.live || status.video.active);
   $("install").title="Save the running sketch to the selected display. Confirm by tapping its screen.";
@@ -286,7 +290,7 @@ async function refresh() {
     $("target").replaceChildren(...status.targets.map(row=>new Option(row.name,row.id)));
     $("target").value=status.target;
     $("target").hidden=!status.targets.length;
-    $("connection").textContent=status.targets.length ? "Local preview" : "Connect a display to install or stream";
+    $("connection").textContent=status.targets.length ? "Local preview" : "Use USB for offline sketches · Pair for streaming";
     if(!status.targets.length)$("install-status").textContent="";
     update();
   } catch(e){hint(e.message,true);}
@@ -311,3 +315,117 @@ $("stream").onclick=async()=>{
 window.addEventListener("pagehide",unload);
 window.addEventListener("pageshow",e=>{if(e.persisted)choose();});
 choose(); refresh(); setInterval(refresh,1400);
+
+// The native dialog keeps the editor and destination fixed throughout an offer.
+{
+  const dialog=$("usb-dialog"), port=$("usb-port"), send=$("usb-send"), close=$("usb-close");
+  let checked, busy=false, generation=0;
+  function message(text,error=false) {
+    $("usb-message").textContent=text;
+    $("usb-message").dataset.error=error;
+  }
+  function lock(active) {
+    busy=active;
+    port.disabled=active || !port.options.length;
+    $("usb-refresh").disabled=active;
+    send.disabled=active || !port.value || $("usb").disabled;
+  }
+  function reset() {
+    checked=null;
+    $("usb-code").textContent="";
+    send.textContent="Check display";
+    message("Check the selected port before sending your sketch.");
+  }
+  async function scan() {
+    reset();
+    port.replaceChildren();
+    lock(true);
+    close.disabled=true;
+    message("Looking for USB displays…");
+    try {
+      const response=await fetch("/firmware/status",{cache:"no-store"});
+      if (!response.ok) throw Error("Could not check USB. Try again.");
+      const info=await response.json();
+      if (info.ports.length>1) port.add(new Option("Choose one display…",""));
+      for (const p of info.ports) port.add(new Option(p.name+" · "+p.port.split("usbmodem").pop(),p.port));
+      if (port.options.length) reset();
+      else message(info.state==="working" ? "Wait for flashing to finish, then refresh." : "No display found. Connect a USB data cable, then refresh.");
+    } catch(e) { message(e.message,true); }
+    finally { close.disabled=false; lock(false); }
+  }
+  $("usb").onclick=()=>{if (!busy) { dialog.showModal(); scan(); }};
+  dialog.oncancel=e=>{if (close.disabled) e.preventDefault();};
+  close.onclick=()=>dialog.close();
+  dialog.onclose=()=>{generation++;reset();send.hidden=false;lock(false);};
+  port.onchange=()=>{reset();lock(false);};
+  $("usb-refresh").onclick=scan;
+  send.onclick=async()=>{
+    if (busy || !port.value || $("usb").disabled) return;
+    const target={port:port.value};
+    const seq=++generation;
+    lock(true);
+    close.disabled=true;
+    try {
+      if (!checked) {
+        message("Checking Orbit firmware…");
+        const result=await post("usb/status",target);
+        if (result.setup) throw Error("Hold the glass for 3 seconds to leave Wi-Fi setup, then check again.");
+        if (["confirm","testing"].includes(result.phase)) throw Error("Finish the previous install on the display first.");
+        checked=result.device;
+        send.textContent="Send sketch";
+        message("Firmware "+result.firmware+" · "+(result.panel||"Connected")+". Ready to send “"+$("code-title").textContent+"”.");
+        return;
+      }
+      target.device=checked;
+      message("Sending sketch… Keep USB connected.");
+      const {id}=await post("usb/install",{...target,source:$("editor").value});
+      close.disabled=false;
+      send.hidden=true;
+      $("usb-code").textContent=id.slice(0,6);
+      message("If this code matches the glass, tap the center within 45 seconds.");
+      const until=Date.now()+60000;
+      while (Date.now()<until) {
+        await new Promise(resolve=>setTimeout(resolve,650));
+        if (generation!==seq) return;
+        const state=await post("usb/status",target);
+        if (generation!==seq) return;
+        if (state.id!==id) throw Error("The install stopped. Check the display and try again.");
+        if (state.phase==="confirm") continue;
+        $("usb-code").textContent="";
+        if (state.phase==="testing") {message("Testing on the display…");continue;}
+        if (state.phase==="running") {
+          message("Running on the display. You can close Orbit. Keep the display powered. Hold the glass for 3 seconds to exit.");
+          send.hidden=true;
+          return;
+        }
+        throw Error(({expired:"Approval expired. Send again when ready.",storage:"The display could not save this sketch.",
+          failed:"The sketch stopped on the display. Try a smaller sketch or stream it."})[state.phase] || "Install stopped. Check the display.");
+      }
+      throw Error("No final reply. Check the display before retrying.");
+    } catch(e) { if (generation===seq) {send.hidden=false;reset();message(e.message,true);} }
+    finally { if (generation===seq) {close.disabled=false;lock(false);} }
+  };
+}
+
+// Fit the circular logical surface inside a proposed panel. Pointer coordinates
+// are calculated from the canvas bounds, including when letterboxed.
+{
+  const rim=document.querySelector(".rim"), glass=rim.querySelector(".glass");
+  function size() {
+    const rect=$("shape").value==="rect";
+    $("ph").hidden=$("by").hidden=!rect;
+    const w=$("pw").valueAsNumber,h=rect ? $("ph").valueAsNumber : w;
+    if (![w,h].every(n=>Number.isInteger(n) && n>=64 && n<=4096)) {
+      $("fit").textContent="Enter whole pixels from 64 to 4096.";return;
+    }
+    const d=Math.min(w,h);
+    rim.classList.toggle("custom",rect);
+    rim.style.width=rect ? "min(94%, "+(50*w/h)+"vh, 470px)" : "";
+    glass.style.aspectRatio=w+" / "+h;
+    $("art").style.width=(100*d/w)+"%";
+    $("fit").textContent=d+" px circle · "+Math.floor((w-d)/2)+" px left · "+Math.floor((h-d)/2)+" px top";
+  }
+  for (const id of ["shape","pw","ph"]) $(id).oninput=size;
+  $("reset-size").onclick=()=>{$("shape").value="round";$("pw").value=$("ph").value="466";size();};
+  size();
+}

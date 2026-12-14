@@ -1,6 +1,7 @@
 // POSIX test adapter. Use real files and JS, simulated queues, clock and NVS.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cstdlib>
@@ -30,7 +31,7 @@ inline int mbedtls_sha256(const uint8_t* data,size_t n,uint8_t* hash,int){
 #endif
     return 0;
 }
-inline uint32_t extra=0;
+inline std::atomic<uint32_t> extra{0};
 inline uint32_t millis(){
     using namespace std::chrono;
     return uint32_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count())+extra;

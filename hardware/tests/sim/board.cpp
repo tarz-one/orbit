@@ -37,12 +37,51 @@ std::string send(const char* source,bool corrupted=false){
     }
     return id;
 }
+std::vector<uint16_t> frame(){
+    for(int i=0;i<150;i++){
+        uint8_t* raw=nullptr;
+        if(standalone::take(raw)){
+            auto p=reinterpret_cast<uint16_t*>(raw);
+            std::vector<uint16_t> result(p,p+sketches::side*sketches::side);
+            heap_caps_free(raw);
+            return result;
+        }
+        vTaskDelay(10);
+    }
+    std::abort();
+}
+void focusTimer(bool install){
+    if(install){
+        std::ifstream file("focus-timer.js");
+        std::string source((std::istreambuf_iterator<char>(file)),{});
+        assert(!source.empty());
+        send(source.c_str());
+        assert(!standalone::playing());
+        standalone::approve();
+        standalone::tick(7);
+    }
+    // The second process starts with only the saved sketch and NVS record.
+    waitFor("running,");
+    const auto idle=frame();
+    assert(std::count(idle.begin(),idle.end(),0x7779)>100); // mint ring
+    standalone::input(233,233,0,0,true,1);
+    frame(); // drain a possible frame queued before the tap
+    const auto started=frame();
+    assert(idle!=started);
+    standalone::input(233,233,0,0,false,1);
+    extra+=26*60*1000;
+    frame();
+    const auto complete=frame();
+    assert(std::count(complete.begin(),complete.end(),0xfdcf)>100); // orange ring
+}
 int main(int argc,char** argv) {
     assert(argc==2);
     const std::string mode(argv[1]);
     const char* code="ctx.fillStyle=input.pressed?'#00ff00':'#ff0000';ctx.fillRect(0,0,192,192);";
     standalone::begin(7);
-    if(mode=="install"){
+    if(mode=="focus" || mode=="focus-restore"){
+        focusTimer(mode=="focus");
+    }else if(mode=="install"){
         send(code,true);waitFor("failed");
         send(code);standalone::tick(7);assert(!standalone::playing());
         extra+=46000;standalone::tick(7);waitFor("expired");

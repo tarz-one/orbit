@@ -2,7 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-if [[ "${1:-}" != --reuse-firmware ]]; then ./flash-build.sh; fi
+if [[ "${1:-}" != --reuse-firmware ]]; then
+  ./flash-build.sh
+  ./flash-build.sh --board waveshare-1.75
+fi
 ./package-tools.sh
 stage="$(mktemp -d /private/tmp/orbit-studio.XXXXXX)"
 app="$stage/Orbit Studio.app"
