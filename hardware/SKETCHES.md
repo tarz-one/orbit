@@ -4,11 +4,11 @@ An Orbit sketch draws a round screen with JavaScript. Open **Sketches → Galler
 
 ## Install on a display
 
-1. [Connect one display](README.md#connect-one-display) and flash the firmware included with Studio 0.13.1, even if 0.13.0 showed version 12. Back up the board first. This step replaces the firmware.
+1. Back up your board, [connect one display](README.md#connect-one-display) and flash it once from Studio 0.13.2. This replaces the firmware. Update even if Studio 0.13.0 or 0.13.1 already showed firmware 12.
 2. Choose **Sketches → Gallery → Focus timer**. Tap the preview. Edit `minutes` and choose **Run sketch** to test a shorter session.
 3. Stop streaming, turn off Live and leave **Local data** unchecked. Choose **Install via USB**, pick a single port, then **Check display → Send sketch**. If setup is open, hold the glass for three seconds to leave it first.
 4. Compare the six characters in Orbit with the screen. Tap the center within 45 seconds only if they match. Let an unexpected prompt expire.
-5. Wait for **Running on the display**. Tap to start the timer. Keep the display powered when you close Orbit.
+5. The glass shows **STARTING SKETCH** while the program loads. Wait for **Running on the display** in Orbit. Tap to start the timer. Keep the display powered when you close Orbit.
 
 For a paired display or group on a trusted private network, select the destination and use **Install over Wi-Fi**. Confirm each screen separately. Wi-Fi transfers use local HTTP.
 

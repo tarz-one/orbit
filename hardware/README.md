@@ -6,13 +6,13 @@ Start with one display and a USB data cable. Standalone sketches work without Wi
 
 ## Using Orbit Studio
 
-**[Mac](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
+**[Mac](https://github.com/tarz-one/orbit/releases/download/v0.13.2/Orbit-Studio-0.13.2-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
 
-**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Studio-0.13.1-Windows-x64-Setup.exe)** · Windows 11 x64. Close Orbit, run **Setup.exe** and launch Orbit Studio from Start. The installer works for the current user. You can delete the installer after setup. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
+**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.13.2/Orbit-Studio-0.13.2-Windows-x64-Setup.exe)** · Windows 11 x64. Close Orbit, run **Setup.exe** and launch Orbit Studio from Start. The installer works for the current user. You can delete the installer after setup. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
 
 Orbit opens in **Modes**. Use the sun or moon to change appearance. Preview and media import work offline. Both installers include firmware 12, USB tools and the local runtime. No separate firmware download is needed.
 
-**Upgrading an existing display** · Even if Studio 0.13.0 showed firmware 12, flash the build bundled with 0.13.1 once for USB sketch installs. The new app never flashes automatically. Back up anything you need first. Pair again if you switch computers and want Wi-Fi controls.
+**Upgrading from 0.13.0 or 0.13.1?** Back up the board and flash once from **Displays** in 0.13.2, even if it already reports firmware 12. This fixes sketches returning to the Orbit animation after approval. Installing the desktop app alone leaves the board unchanged.
 
 ## Create with Orbit
 
@@ -93,9 +93,9 @@ Pair each board with its own code. **Destination** selects an individual display
 
 ### Standalone checks
 
-On a Waveshare 1.43″ CO5300 display, the local USB firmware build installed Focus timer after an on-screen confirmation. A tap started the countdown. After a hardware reset with both desktop bridges closed, the display reloaded the same sketch and presented new frames. The board remained USB-powered throughout. Wi-Fi sketch installation and charger-only cold boot remain unverified.
+On an unpaired Waveshare 1.43″ CO5300, the 0.13.1 firmware returned to the default animation after sketch approval. The firmware shipped in 0.13.2 pauses that animation while JavaScript starts. With this firmware and the public 0.13.1 Mac app, Focus timer installed over USB after a tap on the glass. The same sketch kept drawing after Studio closed and loaded again after a hardware reset without another tap.
 
-The hardware test used the [USB tool](SKETCHES.md#usb-command-line) before the final first-boot change. The packaged Mac app also read the connected display’s firmware and panel over USB. The final build starts unpaired boards ready for USB. This fresh-board path still needs physical verification. The 1.75 profile has only been compiled and tested in software.
+USB supplied power throughout. A charger-only cold start and Wi-Fi sketch installation still need hardware tests. The 1.75 profile has only been compiled and tested in software.
 
 The runtime tests render every offline entry in the [gallery](../gallery/README.md) with the same interpreter and drawing code used on the board. The storage tests use real files and simulated device services. They cover confirmation, timeouts, restart, a failed replacement, corrupt data, a watchdog reset, local exit and returning to a mode. Transfer tests cover one to six simulated targets and rejection of older firmware.
 

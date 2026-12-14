@@ -38,8 +38,8 @@ class PackagedTests(unittest.TestCase):
         # No serial endpoint and no write-flash command. Reassemble all four segments offline.
         esp = [*PYTHON, "-m", "esptool"] if WINDOWS else [TOOLS / "esptool/esptool"]
         for folder, expected in (
-            ("", "99c7046e24b8af8ef1fd235a942c7b21d68e7b2b8cd4b5793214963468cb5cff"),
-            ("waveshare-1.75", "385a67c8a65b7f2bf32f764127f7d01902779ebd6e1453f4eda6fd6ac48b99e6"),
+            ("", "8f5a45ca8710792f67b1866b67063e0a0930735c4ed37eae996183f26f3c9f72"),
+            ("waveshare-1.75", "9a32cbd66f28f18e05ad92471e166ac29634031a8b3738614e72e63152b4ca11"),
         ):
             with self.subTest(folder=folder):
                 fw = BUNDLE / "bridge/firmware" / folder

@@ -50,7 +50,7 @@ def control(wire, action, data):
     except ValueError:
         raise ValueError("No Orbit response. Check the cable and flash the correct model in Displays.") from None
     if board.get("firmware", 0) < 12:
-        raise ValueError("Flash the firmware bundled with Studio 0.13.1 or later in Displays.")
+        raise ValueError("Flash the firmware bundled with Studio 0.13.2 or later in Displays.")
     mac = board["mac"]
     device = sha256(mac.encode("ascii")).hexdigest()[:24]
     if data.get("device") != device and (action != "status" or "device" in data):

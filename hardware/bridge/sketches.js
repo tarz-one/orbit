@@ -399,7 +399,7 @@ choose(); refresh(); setInterval(refresh,1400);
           return;
         }
         throw Error(({expired:"Approval expired. Send again when ready.",storage:"The display could not save this sketch.",
-          failed:"The sketch stopped on the display. Try a smaller sketch or stream it."})[state.phase] || "Install stopped. Check the display.");
+          failed:"The sketch stopped. If you flashed before Studio 0.13.2, update the firmware in Displays. Otherwise try a smaller sketch or stream it."})[state.phase] || "Install stopped. Check the display.");
       }
       throw Error("No final reply. Check the display before retrying.");
     } catch(e) { if (generation===seq) {send.hidden=false;reset();message(e.message,true);} }

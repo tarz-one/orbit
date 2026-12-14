@@ -11,6 +11,7 @@ const char* diagnostic();
 bool prompt(char (&code)[7]);
 void approve();
 void leave();
+bool starting();
 bool playing();
 void input(float x,float y,float tiltX,float tiltY,bool pressed,uint16_t taps);
 bool take(uint8_t*& pixels);

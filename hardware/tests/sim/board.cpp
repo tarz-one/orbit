@@ -5,10 +5,10 @@
 std::string status(){char buf[86];standalone::report(buf);return buf;}
 void waitFor(const std::string& phase){
     for(int i=0;i<300;i++){
-        if(status().find(phase)==0)return;
+        if(status().find(phase)==0 && !standalone::starting())return;
         vTaskDelay(10);
     }
-    std::cerr<<"Expected "<<phase<<", got "<<status()<<std::endl;std::abort();
+    std::cerr<<"Expected "<<phase<<", got "<<status()<<", starting="<<standalone::starting()<<std::endl;std::abort();
 }
 void pixels(uint16_t expected){
     for(int i=0;i<100;i++){
@@ -31,6 +31,7 @@ std::string send(const char* source,bool corrupted=false){
     standalone::offer(id,copy,strlen(source),7);
     if(!corrupted){
         char code[7];
+        assert(!standalone::starting());
         assert(standalone::prompt(code));
         assert(std::string(id).substr(0,6)==code);
         assert(status()=="confirm,"+std::string(id));
@@ -92,6 +93,7 @@ int main(int argc,char** argv) {
     }else if(mode=="invalid" || mode=="panic"){
         waitFor("failed");assert(!standalone::playing());assert(!std::ifstream("saved"));
     }else if(mode=="empty"){
+        assert(!standalone::starting());
         assert(status()=="idle");assert(!std::ifstream("saved"));
     }else{
         waitFor("running");pixels(0xf800);

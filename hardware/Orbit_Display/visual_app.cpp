@@ -54,7 +54,7 @@ OrbitGif gif;
 uint8_t* livePixels = nullptr;
 uint16_t liveTaps = 0;
 uint8_t* localPixels=nullptr;
-bool installing=false, confirmingTouch=false;
+bool installing=false, awaitingApproval=false, confirmingTouch=false;
 lv_obj_t* installLabel=nullptr;
 uint32_t liveAt = 0;
 int16_t gifAxis[visual::kSize];
@@ -162,7 +162,7 @@ void touch(lv_event_t* event) {
   lv_point_t point;lv_indev_get_point(dev,&point);
   if(code==LV_EVENT_PRESSED){++touchCount;confirmingTouch=installing;}
   if(confirmingTouch) {
-    if(code==LV_EVENT_RELEASED && installing && point.x>95 && point.x<371 && point.y>140 && point.y<330)
+    if(code==LV_EVENT_RELEASED && awaitingApproval && point.x>95 && point.x<371 && point.y>140 && point.y<330)
       standalone::approve();
     return;
   }
@@ -375,7 +375,12 @@ void tick(lv_timer_t* timer) {
     orientation.align(resumeHeading*.001745329252f);canvas_motion(orientation.reading());
   }
   char approval[7];
-  installing=!current.setup && standalone::prompt(approval);
+  // Rendering the default scene can starve the lower-priority JS worker.
+  // Keep the overlay up through the first frame, including on boot.
+  awaitingApproval=!current.setup && standalone::prompt(approval);
+  const bool starting=!current.setup && standalone::starting();
+  if(starting)awaitingApproval=false;
+  installing=awaitingApproval || starting;
   uint8_t* fresh=nullptr;
   const bool newLocal=standalone::take(fresh);
   if(newLocal){heap_caps_free(localPixels);localPixels=fresh;}
@@ -404,7 +409,9 @@ void tick(lv_timer_t* timer) {
   if(current.setup) {
     char message[250];snprintf(message,sizeof(message),"WI-FI SETUP\n\nJoin %s\n\nPassword\n%s\n\nOpen 192.168.4.1\n\nHold 3 seconds to return",current.setupName,current.setupPassword);
     setText(setupLabel,message);
-  } else if(installing) {
+  } else if(starting) {
+    setText(installLabel,"\n\nSTARTING SKETCH...");
+  } else if(awaitingApproval) {
     char message[160];
     snprintf(message,sizeof(message),"INSTALL SKETCH?\n\n%s\n\nTap center if this matches\nOrbit on your computer.",approval);
     setText(installLabel,message);

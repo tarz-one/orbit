@@ -2,7 +2,7 @@
 
 [Request a board](https://github.com/tarz-one/orbit/issues/new?template=board-request.yml) · [Report test results](https://github.com/tarz-one/orbit/issues/new?template=board-test.yml) · [Contribute a profile](#contribute-a-profile)
 
-Studio 0.13.1 includes two exact Waveshare models. USB identifies the Espressif chip. Check every suffix on the printed board or order listing before choosing firmware. Different screens can use different pins, touch controllers, power circuits and flash layouts.
+Studio 0.13.2 includes two exact Waveshare models. USB identifies the Espressif chip. Check every suffix on the printed board or order listing before choosing firmware. Different screens can use different pins, touch controllers, power circuits and flash layouts.
 
 | Exact hardware | Status | What changes |
 | --- | --- | --- |

@@ -217,6 +217,7 @@ bool prompt(char (&out)[7]){
 }
 void approve(){confirmed=true;}
 void leave(){exitRequested=true;}
+bool starting(){return busy.load();}
 bool playing(){return active;}
 void input(float x,float y,float tiltX,float tiltY,bool pressed,uint16_t taps) {
     Sample s{x,y,tiltX,tiltY,pressed,taps};

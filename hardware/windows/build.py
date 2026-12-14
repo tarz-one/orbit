@@ -18,7 +18,7 @@ BRIDGE = APP / "bridge"
 NOTICES = APP / "Licenses"
 PY = "3.13.17"
 WEB = "1.0.4370.26"
-VERSION = "0.13.1"
+VERSION = "0.13.2"
 
 
 def download(url, digest):
@@ -55,8 +55,8 @@ def package():
     shutil.copy2("windows/README.md", APP)
     # Pin the exact firmware shipped in the Mac app and copy only named files.
     board = download(
-        "https://github.com/tarz-one/orbit/releases/download/v0.13.1/Orbit-Firmware-0.13.1-build-resources.tar.gz",
-        "5b00be05fd94d08a64517c4bfc13945ed5ba1c70ca2374914208017abe6ee878")
+        "https://github.com/tarz-one/orbit/releases/download/v0.13.2/Orbit-Firmware-0.13.2-build-resources.tar.gz",
+        "e4f5b45dca5b33a892477c2ad60ea8ec095197e59858ffb1406b6628a61d2c25")
     with tarfile.open(board, "r:gz") as z:
         names = ["bridge/LVGL-LICENCE.txt", "Licenses/esptool-5.0.2.tar.gz"]
         for directory in ("bridge/firmware", "bridge/firmware/waveshare-1.75"):

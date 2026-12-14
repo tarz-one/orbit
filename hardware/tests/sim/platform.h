@@ -1,5 +1,6 @@
 // POSIX test adapter. Use real files and JS, simulated queues, clock and NVS.
 #pragma once
+#include "standalone.h"
 #include <algorithm>
 #include <atomic>
 #include <cassert>
@@ -36,7 +37,12 @@ inline uint32_t millis(){
     using namespace std::chrono;
     return uint32_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count())+extra;
 }
-inline bool orbitStorageReady(){return true;}
+inline bool orbitStorageReady(){
+    // Both a confirmed install and a boot restore must pause scene rendering
+    // before the worker starts loading the sketch.
+    assert(standalone::starting());
+    return true;
+}
 constexpr auto FILE_WRITE=std::ios::binary|std::ios::out|std::ios::trunc;
 constexpr auto FILE_READ=std::ios::binary|std::ios::in;
 struct File {

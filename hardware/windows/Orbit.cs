@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("Orbit Studio")]
-[assembly: System.Reflection.AssemblyVersion("0.13.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.13.2.0")]
 
 sealed class Orbit : Form {
     readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill };

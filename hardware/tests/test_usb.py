@@ -101,6 +101,6 @@ class UsbTests(unittest.TestCase):
     def test_old_firmware_stops_at_status(self):
         wire = Display()
         wire.ask = lambda command: dict(Display.ask(wire, command), firmware=10)
-        with self.assertRaisesRegex(ValueError, "0.13.1"):
+        with self.assertRaisesRegex(ValueError, r"0\.13\.2"):
             usb_sketch.control(wire, "status", {})
         self.assertEqual(wire.sent, ["ORBIT STATE"])

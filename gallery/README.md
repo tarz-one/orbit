@@ -1,6 +1,6 @@
 # Orbit community sketch gallery
 
-Open **Sketches → Gallery** in [Orbit Studio](https://github.com/tarz-one/orbit/releases/tag/v0.13.1) to try these six starters. The first five run on the display with firmware 12. **Usage meter** takes live data from your computer.
+Open **Sketches → Gallery** in [Orbit Studio](https://github.com/tarz-one/orbit/releases/tag/v0.13.2) to try these six starters. The first five run on the display with firmware 12. **Usage meter** takes live data from your computer.
 
 ![The six starter sketches in Orbit Studio](../hardware/gallery.png)
 
