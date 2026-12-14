@@ -3,27 +3,50 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
 if [[ "${1:-}" != --reuse-firmware ]]; then ./flash-build.sh; fi
+./package-tools.sh
 stage="$(mktemp -d /private/tmp/orbit-studio.XXXXXX)"
 app="$stage/Orbit Studio.app"
-dest="$app/Contents/Resources/bridge"
-mkdir -p "$app/Contents/MacOS" "$dest/firmware"
+resources="$app/Contents/Resources"
+dest="$resources/bridge"
+mkdir -p "$app/Contents/MacOS" "$dest/firmware" "$resources/tools"
 target="$(uname -m)-apple-macos14.0"
-xcrun swiftc -parse-as-library -O -target "$target" -module-cache-path "$PWD/build/swift-cache" -framework AppKit -framework SwiftUI -framework WebKit mac/Orbit.swift mac/OrbitMark.swift -o "$app/Contents/MacOS/Orbit"
-cp mac/OrbitPlanet.icns "$app/Contents/Resources/"
+swift=(xcrun swiftc -parse-as-library -O -target "$target" -module-cache-path "$PWD/build/swift-cache")
+"${swift[@]}" -framework AppKit -framework SwiftUI -framework WebKit mac/Orbit.swift mac/OrbitMark.swift -o "$app/Contents/MacOS/Orbit"
+"${swift[@]}" mac/OrbitMedia.swift -o "$resources/tools/OrbitMedia"
+cp mac/OrbitPlanet.icns "$resources/"
 cp mac/Info.plist "$app/Contents/"
-clang++ -std=c++17 -O2 -dynamiclib -IOrbit_Display mac/PreviewEngine.cpp Orbit_Display/visual_engine.cpp -o "$dest/libOrbitPreview.dylib"
-cp bridge/{media.py,orbit_canvas.py,orbit_studio.py,server.py,canvas.html,canvas.js,canvas-works.webp,draw-frame.js,firmware.js,orbit-style.css,setup.html,studio.css,studio.html,studio.js,SpaceGrotesk.ttf,OFL-SpaceGrotesk.txt} "$dest/"
-cp build/firmware/Orbit_Display.ino{,.bootloader,.partitions}.bin "$dest/firmware/"
+clang++ -target "$target" -std=c++17 -O2 -dynamiclib -Wl,-install_name,@rpath/libOrbitPreview.dylib -IOrbit_Display mac/PreviewEngine.cpp Orbit_Display/visual_engine.cpp -o "$dest/libOrbitPreview.dylib"
+cp bridge/{chrome.html,canvas.html,canvas.js,canvas-works.webp,draw-frame.js,firmware.js,orbit-style.css,setup.html,studio.css,studio.html,studio.js,SpaceGrotesk.ttf,OFL-SpaceGrotesk.txt} "$dest/"
+for helper in OrbitBridge esptool; do
+  ditto --norsrc --noextattr "build/tools/$helper" "$resources/tools/$helper"
+done
+build/pack-env/bin/python package-resources.py "$resources"
 cp build/libraries/lvgl/LICENCE.txt "$dest/LVGL-LICENCE.txt"
 cp ../LICENSE "$dest/"
-codesign --force --deep --sign - "$app"
+
+# Local builds are ad hoc. Release builds use Developer ID and secure timestamps.
+identity="${ORBIT_SIGN_IDENTITY:--}"
+flags=(--force --sign "$identity")
+if [[ "$identity" != "-" ]]; then flags+=(--options runtime --timestamp); fi
+for helper in "$resources"/tools/{OrbitBridge,esptool}; do
+  while IFS= read -r -d '' lib; do
+    codesign "${flags[@]}" "$lib"
+  done < <(find "$helper/_internal" -type f \( -name '*.so' -o -name '*.dylib' \) -print0)
+  codesign "${flags[@]}" "$helper/$(basename "$helper")"
+done
+codesign "${flags[@]}" "$dest/libOrbitPreview.dylib"
+codesign "${flags[@]}" "$resources/tools/OrbitMedia"
+codesign "${flags[@]}" "$app"
 codesign --verify --deep --strict "$app"
-# A synced Documents folder may attach Finder metadata to an app directory.
-# Verify the portable copy outside File Provider as well as the local bundle.
 ditto -c -k --norsrc --noextattr --keepParent "$app" "$stage/Orbit Studio.zip"
 ditto -x -k "$stage/Orbit Studio.zip" "$stage/check"
 codesign --verify --deep --strict "$stage/check/Orbit Studio.app"
 cp "$stage/Orbit Studio.zip" "build/Orbit Studio.zip"
+# Move an older build aside so removed resources cannot survive in the new app.
+if [[ -e "build/Orbit Studio.app" ]]; then
+  previous="$(mktemp -d "$PWD/build/previous.XXXXXX")"
+  mv "build/Orbit Studio.app" "$previous/"
+fi
 ditto --norsrc --noextattr "$app" "build/Orbit Studio.app"
-codesign --verify --deep "build/Orbit Studio.app"
 echo "Built $PWD/build/Orbit Studio.app"
+echo "Checked $stage/check/Orbit Studio.app"

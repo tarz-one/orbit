@@ -76,6 +76,17 @@ footer{border-top:1px solid var(--rule);padding:18px 0}
  .panel:after{box-shadow:inset 0 0 0 1px #02030a,inset 0 2px 3px 1px #b2c5ff45}
 }
 @media(max-width:365px){.modes button{font-size:13px;padding:4px}.controls button{padding:8px}}
+.display-tools,.appearance,.appearance button{display:flex;align-items:center;justify-content:center}
+.display-tools{gap:14px}.appearance{background:#879ac328;padding:4px;border-radius:40px}
+.appearance button{padding:0;width:36px;min-height:36px;border:0}
+.appearance svg{width:19px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.appearance button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+:root[data-theme=dark]{color-scheme:dark;--paper:#101521;--ink:#eef3ff;--blue:#a6b1ff;--muted:#abb8d0;--rule:#a5bbec36}
+[data-theme=dark] body{background:radial-gradient(ellipse at 42% 38%,#242d42,var(--paper) 68%,#090d16)}
+[data-theme=dark] button:not(.panel):hover{background:#2c3953;color:var(--ink)}
+[data-theme=dark] .modes button[aria-pressed=true]{color:var(--paper)}
+[data-theme=dark] .panel{box-shadow:0 2px 0 #151927,0 4px 2px #050718,0 9px 12px #0006,0 30px 50px -15px #000c}
+@media(max-width:910px){.display-tools small{display:none}}
 </style>
 </head>
 <body>
@@ -83,7 +94,11 @@ footer{border-top:1px solid var(--rule);padding:18px 0}
 <header>
 <div class="title"><svg viewBox="0 0 48 44" aria-hidden="true"><circle cx="24" cy="22" r="16"/><ellipse cx="24" cy="22" rx="25" ry="8" transform="rotate(-34 24 22)"/><circle cx="40" cy="7" r="3" fill="currentColor"/></svg><h1>Orbit</h1></div>
 <nav class="modes" aria-label="Artwork"><button aria-pressed="true">Resonance</button><button aria-pressed="false">Totality</button><button aria-pressed="false">Gravity</button></nav>
-<small>Display simulator</small>
+<div class="display-tools"><small>Simulator</small><div class="appearance" role="group" aria-label="Appearance">
+    <button data-theme="light" aria-label="Light mode" title="Light mode"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    <button data-theme="dark" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div>
 </header>
 <section class="stage" aria-label="Interactive displays">
 <div class="pair">
@@ -99,6 +114,27 @@ footer{border-top:1px solid var(--rule);padding:18px 0}
 </div>
 <footer><span>Bryan Assi</span><span>Two 466 × 466 surfaces</span></footer>
 </main>
+<script>
+(() => {
+  const buttons = document.querySelectorAll(".appearance button");
+  function apply(mode) {
+    document.documentElement.dataset.theme = mode;
+    for (const button of buttons) button.setAttribute("aria-pressed", button.dataset.theme === mode);
+  }
+  function restore() {
+    let mode = "light";
+    try { if (localStorage.getItem("orbit.theme") === "dark") mode = "dark"; } catch {}
+    apply(mode);
+  }
+  for (const button of buttons) button.onclick = () => {
+    const mode = button.dataset.theme;
+    apply(mode);
+    try { localStorage.setItem("orbit.theme", mode); } catch {}
+  };
+  restore();
+  window.addEventListener("pageshow", event => { if (event.persisted) restore(); });
+})();
+</script>
 <script id="engine">
 "use strict";
 // World units are pixels on the original round glass. All pulse ages are in ms.

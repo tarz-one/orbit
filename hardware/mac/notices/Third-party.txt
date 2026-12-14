@@ -1,0 +1,24 @@
+Orbit Studio · third-party components
+
+Orbit's Mac app, display firmware and build instructions
+https://github.com/tarz-one/orbit
+
+The display firmware uses Arduino-ESP32 3.3.0 (LGPL 2.1), LVGL (MIT),
+Montserrat (SIL OFL), the Waveshare ESP32-S3-Touch-AMOLED-1.43 V3 example
+drivers and the SH8601 driver (Apache 2.0, Copyright 2023 Espressif Systems
+(Shanghai) CO LTD). Orbit modifies the panel and touch drivers at build time.
+Rebuild the firmware with hardware/flash-build.sh and the matching board
+package. The build scripts and board_changes.py contain the modifications.
+
+https://github.com/espressif/arduino-esp32/tree/3.3.0
+https://github.com/espressif/arduino-esp32/releases/download/3.3.0/esp32-3.3.0.zip
+https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.43/ESP32-S3-AMOLED-1.43-Demo-V3.zip
+
+The Mac app includes a separate copy of Espressif esptool 5.0.2 (GPL v2
+or later). Its unmodified source archive is included in this folder.
+package-tools.sh, mac/usb_cli.py and requirements-build.txt reproduce the
+console helper. Orbit invokes its command-line interface over USB.
+
+The bridge and USB utility use Python 3.13 and pySerial 3.5. Their license
+texts and notices for build and runtime dependencies accompany this file.
+Space Grotesk and LVGL notices are in the bridge folder.

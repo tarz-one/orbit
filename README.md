@@ -6,12 +6,15 @@ Tune a generative scene, import a GIF or loop part of a video. **Send** a scene 
 
 [Build the Mac app](hardware/README.md) · [Download the browser preview](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip) · [Contribute](hardware/README.md#contribute)
 
-![Orbit’s single-display editor showing Liquid, a set of rippling contours, alongside speed, size, glow and palette controls](hardware/modes.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="hardware/modes-dark.png">
+  <img src="hardware/modes.png" alt="Orbit’s single-display editor showing Liquid, a set of rippling contours, alongside speed, size, glow and palette controls">
+</picture>
 
 One **Waveshare ESP32-S3-Touch-AMOLED-1.43** is enough. Control up to six displays individually or together. An optional two-screen canvas lets a wave travel from one screen to the other.
 
-**Experimental release.** The original app ran on two physical displays. Video streaming and six-display control have been tested in software.
+**Experimental release.** Orbit has run on physical displays. Full-length video streaming and groups of six have been tested in software.
 
-No hardware? Unzip the download and open `index.html` to play three scenes offline.
+No hardware? Unzip the browser preview and open `index.html` to play three scenes offline.
 
 [MIT License](LICENSE) · Bryan Assi

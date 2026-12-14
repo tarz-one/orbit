@@ -1,0 +1,98 @@
+"""Exercise the packaged runtime on loopback with a blank home and no development PATH."""
+
+from pathlib import Path
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT = ROOT / "build/Orbit Studio.app"
+BUNDLE = Path(os.environ.get("ORBIT_TEST_APP", DEFAULT)) / "Contents/Resources"
+TOOLS = BUNDLE / "tools"
+
+
+class PackagedTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.env = {"PATH": "/usr/bin:/bin", "HOME": tmp.name, "TMPDIR": tmp.name}
+        self.env["LANG"] = "en_US.UTF-8"
+
+    def test_packaged_flash_images(self):
+        # No serial endpoint and no write-flash command. Reassemble all four segments offline.
+        esp = TOOLS / "esptool/esptool"
+        fw = BUNDLE / "bridge/firmware"
+        result = self.home / "merged.bin"
+        cmd = [esp, "--chip", "esp32s3", "merge-bin", "-o", result, "--pad-to-size", "16MB",
+               "0x0", fw / "Orbit_Display.ino.bootloader.bin",
+               "0x8000", fw / "Orbit_Display.ino.partitions.bin",
+               "0xe000", fw / "boot_app0.bin", "0x10000", fw / "Orbit_Display.ino.bin"]
+        subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
+        self.assertTrue(result.read_bytes() == (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
+
+    def test_fresh_install(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        proc = subprocess.Popen(
+            [TOOLS / "OrbitBridge/OrbitBridge", "--port", str(port), "--support", self.home / "studio"],
+            cwd=self.home, env=self.env, stdout=subprocess.DEVNULL)
+        self.addCleanup(proc.wait, timeout=10)
+        self.addCleanup(proc.terminate)
+
+        def get(route, body=None, filename=None):
+            headers = {"X-Orbit-Studio": "1", "Content-Type": "application/json"}
+            if filename:
+                headers.update({"X-Orbit-Filename": filename, "Content-Type": "application/octet-stream"})
+            elif body:
+                body = json.dumps(body).encode()
+            with urlopen(Request(base + route, body, headers), timeout=10) as response:
+                return response.read()
+
+        for _ in range(120):
+            try:
+                if json.loads(get("/health"))["bridge"] == "running":
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            self.fail("Bundled helper did not start")
+        for route in ("/modes", "/gifs", "/canvas", "/setup"):
+            page = get(route)
+            self.assertIn(b'aria-label="Dark mode"', page)
+            self.assertNotIn(b"__CHROME__", page)
+        self.assertTrue(json.loads(get("/firmware/status"))["available"])
+        self.assertEqual(json.loads(get("/studio/status"))["assets"], [])
+        for route in ("/studio/frame", "/studio/thumbnails", "/canvas/frame"):
+            self.assertGreater(len(get(route)), 16)
+        for ext in ("gif", "mp4", "mov"):
+            path = self.home / ("sample." + ext)
+            # FFmpeg is only used by the test harness to generate independent fixtures.
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=96x64:rate=12:duration=2", path], check=True)
+            job = json.loads(get("/studio/import", path.read_bytes(), path.name))
+            for _ in range(200):
+                status = json.loads(get("/studio/status"))
+                result = next((item for item in status["gifResults"] if item["id"] == job["id"]), None)
+                if result:
+                    break
+                time.sleep(.05)
+            self.assertTrue(result and result["state"] == "done", (ext, result))
+            asset = next(item for item in status["assets"] if item["id"] == job["id"])
+            self.assertEqual(asset["kind"], "gif" if ext == "gif" else "video")
+            self.assertIn(asset["frames"], range(23, 26))
+            if ext == "gif":
+                continue
+            frames = subprocess.check_output(
+                [TOOLS / "OrbitMedia", "decode", path, "0", "2", "cover", "10", "pipe:1"],
+                env=self.env, timeout=10)
+            size = 192 * 192 * 2
+            self.assertEqual(len(frames), 20 * size)
+            self.assertNotEqual(frames[:size], frames[-size:])

@@ -18,8 +18,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs, unquote
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+if getattr(sys, "frozen", False):
+    ROOT = Path(sys.executable).resolve().parents[2] / "bridge"
+else:
+    ROOT = Path(__file__).resolve().parent
+    sys.path.insert(0, str(ROOT))
 from orbit_studio import Studio
 from orbit_canvas import Canvas
 
@@ -28,6 +31,11 @@ EMPTY_SLOTS = [
     dict(name=label, remaining=-1, age=-1, reset_in=-1, state="unavailable", reset="", window="")
     for label in ("Codex", "Claude")
 ]
+
+
+def page(name):
+    template = (ROOT / name).read_text()
+    return template.replace("__CHROME__", (ROOT / "chrome.html").read_text())
 
 
 def style():
@@ -148,6 +156,7 @@ def allow_request(client, host, path, authorization, lan_ip, port, token, device
             "/canvas/frame",
             "/studio/status",
             "/studio/frame",
+            "/studio/thumbnails",
             "/firmware/status",
             "/firmware.js",
         ) or bool(re.fullmatch(r"/asset/[a-f0-9]{32}", path))
@@ -165,7 +174,7 @@ def allow_request(client, host, path, authorization, lan_ip, port, token, device
 
 def setup_page(lan_ip, port):
     address = f"http://{lan_ip}:{port}" if lan_ip else "Wi-Fi bridge not started"
-    template = (ROOT / "setup.html").read_text()
+    template = page("setup.html")
     return (
         template.replace("__ORBIT_STYLE__", style())
         .replace("__MAC_ADDRESS__", html.escape(address))
@@ -371,7 +380,7 @@ def make_handler(args):
                     )
                     return
                 if self.path == "/canvas":
-                    template = (ROOT / "canvas.html").read_text().replace("__STYLE__", style())
+                    template = page("canvas.html").replace("__STYLE__", style())
                     template = template.replace(
                         "__ART_PLATES__",
                         base64.b64encode((ROOT / "canvas-works.webp").read_bytes()).decode("ascii"),
@@ -389,6 +398,9 @@ def make_handler(args):
                     return
                 if self.path == "/studio/status":
                     self.json_reply(200, studio.status())
+                    return
+                if self.path == "/studio/thumbnails":
+                    self.raw_reply(200, studio.thumbnails(), "application/octet-stream")
                     return
                 if self.path == "/studio/frame":
                     self.raw_reply(
@@ -414,7 +426,7 @@ def make_handler(args):
                     return
                 if self.path in ("/modes", "/gifs"):
                     template = (
-                        (ROOT / "studio.html").read_text().replace("__ORBIT_STYLE__", style())
+                        page("studio.html").replace("__ORBIT_STYLE__", style())
                     )
                     script = (
                         (ROOT / "draw-frame.js").read_text()

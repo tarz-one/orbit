@@ -1,32 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · Shared canvas</title><style>__STYLE__
-.canvas-page{max-width:1120px;margin:auto}.canvas-page h1{margin:0}.canvas-page .lead{margin:.6rem 0 1.7rem;color:var(--muted)}
-.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,245px);gap:clamp(20px,3.2vw,40px);align-items:center}
-.bench h2,.hardware h2{font-size:17px;letter-spacing:-.025em;margin:0}.glass{padding:24px 18px 16px;background:radial-gradient(ellipse at 50% 42%,#14254d 0%,#091226 63%,#060c1a 100%);border:1px solid var(--line);border-radius:22px;min-width:0}
-.bench-head,.hardware-head,.transport,.choice,.slots,.usb-controls{display:flex;align-items:center;gap:10px}.bench-head,.hardware-head{justify-content:space-between}.bench-head{padding-inline:5px}
-.choice{gap:2px;border:1px solid #35476d;background:#081124;border-radius:8px;padding:2px}.choice button,.pause{color:#a8bbda;font:inherit;font-size:12px;cursor:pointer;background:transparent;border:0;padding:6px 11px;border-radius:5px}.choice button[aria-pressed=true]{color:white;background:#294c87}.choice button:focus-visible,.dial:focus-visible,.pause:focus-visible{outline:2px solid #a7dcff;outline-offset:3px}
-.pair-art{display:flex;align-items:center;gap:var(--world-gap,3.32%);margin:28px 0 17px}.dial{flex:1;min-width:0;aspect-ratio:1;border-radius:100%;padding:0;border:0;background:#000;overflow:hidden;box-shadow:0 0 0 1px #5979a7,0 0 0 4px #0c1831,0 0 16px #367aff33;cursor:crosshair}.dial canvas{display:block;width:100%;height:100%}
-.dial-captions{display:flex;justify-content:space-around;font-size:12px;color:#adbfdb}.transport{margin-top:15px;justify-content:center}.pause{color:#d3e4ff;text-decoration:underline;text-underline-offset:4px}
-.settings{display:grid;gap:20px}.settings label,.settings legend{font-size:13px;color:var(--ink)}.settings label>span{float:right;color:var(--muted);font-variant-numeric:tabular-nums}.settings input[type=range]{display:block;width:100%;margin:12px 0 0;accent-color:#78aaff}.settings select,.usb-controls select{display:block;color:var(--ink);background:#091328;border:1px solid #33476c;padding:9px 10px;border-radius:7px;width:100%;font:inherit;font-size:13px}.settings select{margin-top:8px}
-.settings .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.settings .live{display:flex;gap:6px;align-items:center}.settings input[type=checkbox]{accent-color:#779fff}.caption,.feedback{font-size:12px;line-height:1.55;color:var(--muted)}.feedback{color:#b5daff;min-height:1.5em;margin:.65rem 0 0}
-.hardware{border-top:1px solid var(--line);margin-top:26px;padding-top:20px}.slots{align-items:stretch;gap:22px;margin:13px 0}.slot{flex:1;border-left:2px solid #415b85;padding-left:12px}.slot strong{display:block;font-size:13px}.slot small{color:var(--muted);font-size:12px}.usb-controls{flex-wrap:wrap;margin-top:12px}.usb-controls select{width:auto;flex:1;min-width:150px}
-@media(max-width:760px){.bench{grid-template-columns:1fr}.settings{grid-template-columns:1fr 1fr;gap:16px}.settings h2,.settings .caption{grid-column:1/-1}.glass{padding:18px 13px}.hardware{margin-top:16px}}@media(max-width:430px){.settings{grid-template-columns:1fr}.bench-head{gap:4px}.choice button{padding:6px 8px}}
-.usb-controls[hidden],.settings [hidden]{display:none}.dial{touch-action:none}.hardware-head{flex-wrap:wrap}.hardware-actions{display:flex;gap:8px;flex-wrap:wrap}.hardware-actions .button{white-space:nowrap}
-.canvas-page{--art-color:#8ab5ff;padding:clamp(22px,4vw,44px);max-width:1180px}
-.works{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:19px 0 23px}
-.art-choice{--mark:#8ab5ff;display:grid;gap:5px;text-align:left;justify-items:stretch;overflow:hidden;padding:6px 6px 8px;border:1px solid #263650;border-radius:10px;color:#afbdd2;background:#070c17;font:500 13px/1.25 var(--display)}
-.art-choice>span:last-child{padding-left:5px}.art-choice:hover{border-color:#627899;color:white}.art-choice[aria-pressed=true]{border-color:var(--mark);color:white;box-shadow:inset 0 -2px var(--mark)}
 .thumb{display:block;width:100%;aspect-ratio:440/172;background-image:url(data:image/webp;base64,__ART_PLATES__);background-size:400% auto;background-position:var(--pos) center;background-repeat:no-repeat}
-.glass{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--art-color) 12%,#060b16),#070c18 72%);border-radius:14px}.bench-head h2{font-size:23px}.bench-head{gap:8px}
-.art-hint{line-height:1.5;color:#bdcbe0;font-size:13px;min-height:1.5em;margin:7px 5px 0}
-.settings input[type=range]{accent-color:var(--art-color)}.settings label>strong{font:inherit}
-.pair-art{margin:22px 2px 12px}.dial{box-shadow:0 0 0 1px #667d9f,0 0 0 4px #0b1120}
-.settings{gap:15px}.hardware .caption+.caption{margin-top:4px}
-.alignment-controls{padding:16px 0;border-top:1px solid var(--line);margin-top:14px}.alignment-controls[hidden]{display:none}
-.alignment-controls p{margin:6px 0 12px}.alignment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:12px 0 16px}
-.alignment-fields label{font-size:12px;color:var(--ink)}.alignment-fields output{float:right;color:#b2e9dc;font-variant-numeric:tabular-nums}
-.alignment-fields input{width:100%;margin:7px 0 0;accent-color:#8ee7ce}.alignment-controls .actions{display:flex;gap:8px;flex-wrap:wrap}
-@media(max-width:510px){.works{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.art-choice{grid-template-columns:64px 1fr;align-items:center;padding:5px 5px 5px 3px}.art-choice>span:last-child{padding:0}.thumb{aspect-ratio:2}.bench-head h2{font-size:20px}}
-.pair-mode{display:flex;gap:9px;align-items:center;font-weight:600}.pair-mode input{accent-color:#779fff}.wifi-share{margin:15px 0}.wifi-share .feedback:empty{display:none}</style><body><main class="canvas-page">
+</style><body>__CHROME__<main class="canvas-page">
 <header><h1>Shared canvas</h1></header>
 <div class="works" role="group" aria-label="Choose an artwork">
 <button class="art-choice" style="--pos:0%;--mark:#8ab5ff" data-work="0" aria-pressed="true"><span class="thumb" aria-hidden="true"></span><span>Comet relay</span></button>

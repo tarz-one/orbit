@@ -6,9 +6,12 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
+TOOLS = Path(sys.executable).resolve().parents[1] if getattr(sys, "frozen", False) else None
+NATIVE = TOOLS / "OrbitMedia" if TOOLS else None
 FRAME_BYTES = 192 * 192 * 2
 
 
@@ -22,8 +25,8 @@ def tool(name, *fallbacks):
     )
 
 
-FFMPEG = tool("ffmpeg")
-FFPROBE = tool("ffprobe")
+FFMPEG = NATIVE or tool("ffmpeg")
+FFPROBE = NATIVE or tool("ffprobe")
 
 
 def input_options(source):
@@ -40,12 +43,15 @@ def input_options(source):
 
 def inspect(source, runner):
     if not FFMPEG.is_file() or not FFPROBE.is_file():
+        if NATIVE:
+            raise ValueError("Missing media helper. Reinstall Orbit Studio.")
         raise ValueError("Install FFmpeg and ffprobe, then reopen Orbit.")
-    args = [
+    options = input_options(source)
+    args = [str(NATIVE), "probe", str(source)] if NATIVE else [
         str(FFPROBE),
         "-v",
         "error",
-        *input_options(source),
+        *options,
         "-select_streams",
         "V:0",
         "-show_entries",
@@ -77,6 +83,10 @@ def inspect(source, runner):
 
 
 def command(source, start, duration, fit, output, *, stream=False):
+    if NATIVE:
+        input_options(source)
+        return [str(NATIVE), "decode", str(source), str(start), str(duration), fit,
+                "10" if stream else "12", str(output)]
     # Constrain the demuxer and inputs. No user text is interpolated into a shell.
     resize = (
         "scale=192:192:force_original_aspect_ratio=decrease,pad=192:192:(ow-iw)/2:(oh-ih)/2:black"

@@ -270,6 +270,7 @@
     el("remove").disabled = busy || !d?.mac || d.side < 0;
   }
   function geometry() {
+    window.paintSliders();
     const gap = Number(el("gap").value);
     el("gap-value").textContent = gap + " px";
     const tuning = Number(el("tuning").value);
@@ -405,6 +406,7 @@
     return { a: alignOrder ? right : left, b: alignOrder ? left : right, shift, gap };
   }
   function alignLabels() {
+    window.paintSliders();
     for (const side of sides) {
       const id = "angle-" + side,
         txt = (Number(el(id).value) / 10).toFixed(1) + "°";

@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · Display</title><style>__ORBIT_STYLE__
-__STUDIO_STYLE__</style><main>
-<header class="page-head"><div><h1>Connect a display</h1></div><a class="button" href="/modes">Preview modes</a></header>
+__STUDIO_STYLE__</style><body>__CHROME__<main class="setup">
+<header class="page-head"><div><h1>Connect a display</h1></div></header>
 <p class="setup-intro">Start with one display. Repeat for up to six on the same Wi-Fi network.</p>
 <section class="firmware-panel" aria-labelledby="firmware-title">
 <div class="firmware-heading"><div><h2 id="firmware-title">Flash over USB</h2><p>Waveshare ESP32-S3-Touch-AMOLED-1.43 · Orbit firmware 10</p></div>
@@ -30,4 +30,4 @@ async function refresh(){try{const r=await fetch('/pairing/status',{cache:'no-st
 $('new-code').addEventListener('click',async()=>{$('new-code').disabled=true;try{draw(await post('/pairing/code'));$('copy-status').textContent='';}catch{$('code-status').textContent='Couldn’t create a code. Check that Orbit is connected to Wi-Fi.';$('new-code').disabled=!enabled;}});
 document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{const input=$(button.dataset.copy),status=$('copy-status');try{await navigator.clipboard.writeText(button.dataset.copy==='code'?input.value.replace(/ /g,''):input.value);status.textContent=button.dataset.copy==='address'?'Mac’s network address copied.':'Pairing details copied.';}catch{input.focus();input.select();status.textContent='Press ⌘C to copy the selected value.';}}));
 refresh();setInterval(()=>{if(!document.hidden)refresh();},3000);setInterval(tick,1000);
-</script><script src="/firmware.js"></script></html>
+</script><script src="/firmware.js"></script></body></html>

@@ -47,7 +47,8 @@ DEFAULTS = dict(
     revision=1,
 )
 FQBN = "esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,EventsCore=0,CDCOnBoot=default"
-CLI = media.tool(
+FLASHER = media.TOOLS / "esptool" / "esptool" if media.TOOLS else None
+CLI = FLASHER or media.tool(
     "arduino-cli",
     "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli",
 )
@@ -826,6 +827,32 @@ class Studio:
             "deliveries": rows,
         }
 
+    def thumbnails(self):
+        """Render one fixed sample per mode without advancing the user's preview."""
+        if not self.lib:
+            raise ValueError("Preview engine unavailable")
+        with self.preview_lock:
+            if hasattr(self, "_thumbnails"):
+                return self._thumbnails
+            values = (ctypes.c_float * 6)(*[DEFAULTS[key] for key in LIMITS])
+            out = (ctypes.c_ubyte * 16386)()
+            samples = []
+            for mode in range(6):
+                instance = self.lib.orbit_preview_create()
+                try:
+                    for _ in range(32):
+                        size = self.lib.orbit_preview_frame(
+                            instance, mode, 0, 0, values, 0, 0.04, 233, 233, 0, 0, 0.35, 0,
+                            out, len(out),
+                        )
+                    if size < 2:
+                        raise ValueError("Missing scene sample")
+                    samples.append(bytes(out[:size]))
+                finally:
+                    self.lib.orbit_preview_destroy(instance)
+            self._thumbnails = b"".join(samples)
+            return self._thumbnails
+
     def frame(self, query):
         if not self.lib:
             raise ValueError("The preview engine is unavailable. Rebuild Orbit.")
@@ -1096,18 +1123,47 @@ class Studio:
                 temp.unlink(missing_ok=True)
             return encoded
 
+    def flash_command(self, port):
+        folder = self.resources / "firmware"
+        if not FLASHER:
+            return [str(CLI), "upload", "--fqbn", FQBN, "--port", port, "--input-dir", str(folder)]
+        return [
+            str(FLASHER), "--chip", "esp32s3", "--port", port, "--baud", "921600",
+            "--before", "default-reset", "--after", "hard-reset", "write-flash", "-z",
+            "--flash-mode", "keep", "--flash-freq", "keep", "--flash-size", "keep",
+            "0x0", str(folder / "Orbit_Display.ino.bootloader.bin"),
+            "0x8000", str(folder / "Orbit_Display.ino.partitions.bin"),
+            "0xe000", str(folder / "boot_app0.bin"),
+            "0x10000", str(folder / "Orbit_Display.ino.bin"),
+        ]
+
+    def firmware_ready(self):
+        folder = self.resources / "firmware"
+        return CLI.is_file() and (not FLASHER or (folder / "boot_app0.bin").is_file()) and all(
+            (folder / ("Orbit_Display.ino" + ext + ".bin")).is_file()
+            for ext in ("", ".bootloader", ".partitions")
+        )
+
     def ports(self):
         if not CLI.is_file():
             return []
         try:
-            value = self.runner(
-                [str(CLI), "board", "list", "--format", "json"],
-                capture_output=True,
-                text=True,
-                timeout=8,
-                check=True,
-            )
-            found = json.loads(value.stdout).get("detected_ports", [])
+            if FLASHER:
+                from serial.tools import list_ports
+                found = [
+                    {"port": {"address": usb.device, "protocol": "serial", "properties": {
+                        "vid": hex(usb.vid or 0), "serialNumber": usb.serial_number or ""}}}
+                    for usb in list_ports.comports()
+                ]
+            else:
+                value = self.runner(
+                    [str(CLI), "board", "list", "--format", "json"],
+                    capture_output=True,
+                    text=True,
+                    timeout=8,
+                    check=True,
+                )
+                found = json.loads(value.stdout).get("detected_ports", [])
             ports = []
             for item in found:
                 port = item.get("port", {})
@@ -1130,14 +1186,10 @@ class Studio:
     def firmware_status(self):
         with self.lock:
             result = dict(self.firmware)
-        result["available"] = CLI.is_file() and all(
-            (self.resources / "firmware" / ("Orbit_Display.ino" + ext + ".bin")).is_file()
-            for ext in ("", ".bootloader", ".partitions")
-        )
-        if not CLI.is_file():
-            result["message"] = "Install Arduino IDE 2 or arduino-cli to flash a board."
-        elif not result["available"]:
-            result["message"] = "Rebuild Orbit with all three firmware images."
+        result["available"] = self.firmware_ready()
+        if not result["available"]:
+            result["message"] = ("Missing USB tools or firmware. Reinstall Orbit Studio."
+                                 if FLASHER else "Check Arduino CLI and rebuild Orbit with firmware.")
         result["ports"] = self.ports() if result["state"] != "working" else []
         return result
 
@@ -1148,11 +1200,7 @@ class Studio:
         port = data.get("port")
         if port not in [p["port"] for p in self.ports()]:
             raise ValueError("Reconnect the ESP32 display with USB and choose it again")
-        binary = self.resources / "firmware" / "Orbit_Display.ino.bin"
-        if not all(
-            (binary.parent / ("Orbit_Display.ino" + ext + ".bin")).is_file()
-            for ext in ("", ".bootloader", ".partitions")
-        ):
+        if not self.firmware_ready():
             raise ValueError("This Orbit build is missing display firmware.")
         if data.get("model") != "ESP32-S3-Touch-AMOLED-1.43":
             raise ValueError("Confirm the exact Waveshare board model first.")
@@ -1174,16 +1222,7 @@ class Studio:
 
                     heading = read_flat_heading(port)
                 result = self.runner(
-                    [
-                        str(CLI),
-                        "upload",
-                        "--fqbn",
-                        FQBN,
-                        "--port",
-                        port,
-                        "--input-dir",
-                        str(binary.parent),
-                    ],
+                    self.flash_command(port),
                     capture_output=True,
                     text=True,
                     timeout=120,

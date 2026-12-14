@@ -68,10 +68,6 @@ try {
 } catch {
   importBatch = null;
 }
-$("page-title").textContent = isGifs ? "Media" : "Modes";
-$("page-subtitle").textContent = isGifs
-  ? "Frame a loop or stream a video from your Mac."
-  : "Preview, tune, and send to your display.";
 function error(message) {
   $("editor-error").hidden = !message;
   $("editor-error").textContent = message || "";
@@ -305,15 +301,20 @@ function render() {
   $("editing-status").textContent = data.live
     ? "Live · edits go to " +
       (data.deliveries.length > 1 ? data.deliveries.length + " displays" : "the selected display")
-    : "Preview · edits stay on this Mac";
+    : "Edits stay on this Mac";
   $("delivery-note").textContent = !ready
-    ? "Preview works now. Connect a display to enable Send and Live."
+    ? "Connect a display to use Send and Live."
     : data.live
       ? "Every adjustment is sent over Wi-Fi. Turn Live off to explore privately."
       : data.dirty
         ? "Your preview has changes that haven’t been sent."
         : "Preview first. Send when it feels right.";
-  $("mode-name").textContent = names[ids.indexOf(draft.mode)] || "Preview";
+  const scene = ids.indexOf(draft.mode);
+  $("mode-name").textContent = isGifs ? "Media" : names[scene] || "Preview";
+  $("scene-index").textContent = isGifs || scene === 7 ? "GIF · MP4 · MOV"
+    : scene > 0 ? "Scene 0" + scene + " / 06" : "Display";
+  $("editing-status").hidden = !ready;
+
   $("mode-controls").hidden = isGifs || draft.mode === "usage" || draft.mode === "gif";
   $("gif-controls").hidden = !isGifs && draft.mode !== "gif";
   $("sim-tools").hidden = isGifs || draft.mode === "usage" || draft.mode === "gif";
@@ -331,7 +332,7 @@ function render() {
               ? "Switch to a visual mode."
               : isGifs
                 ? "Choose a clip to try it on this display."
-                : "Tap to react. Drag to explore. Tilt changes the preview only.";
+                : "Tap or drag the glass to interact.";
   $("gif-position").hidden = draft.mode !== "gif";
   canvas.dataset.positionable = String(draft.mode === "gif");
   canvas.setAttribute(
@@ -349,6 +350,7 @@ function render() {
   renderStream();
   renderGifJobs(true);
   if (draft.mode === "gif") syncGifScale();
+  window.paintSliders();
   if (data.device?.version === 2 && draft.mode === "gravity") {
     $("delivery-note").textContent =
       "To see the new Gravity glow on your screen, install the update in Display setup.";
@@ -442,19 +444,36 @@ function choose(mode) {
 function chooseGif(id) {
   return dispatch((scope) => request("/studio/config", { mode: "gif", asset: id, ...scope }));
 }
-for (let i = 1; i < ids.length; i++) {
+for (let i = 1; i <= 6; i++) {
   const b = document.createElement("button");
   b.className = "mode-choice";
   b.dataset.mode = ids[i];
-  b.textContent = names[i];
+  const sample = document.createElement("canvas");
+  sample.width = sample.height = 144;
+  sample.setAttribute("aria-hidden", "true");
+  b.append(sample, document.createTextNode(names[i]));
   b.setAttribute("aria-pressed", "false");
-  b.onclick = () => {
-    if (ids[i] === "gif" && !draft.asset) location.href = "/gifs";
-    else choose(ids[i]);
-  };
+  b.onclick = () => choose(ids[i]);
   $("mode-list").append(b);
 }
 $("mode-list").hidden = isGifs;
+async function drawSamples() {
+  const response = await fetch("/studio/thumbnails");
+  if (!response.ok) throw new Error("Missing thumbnails");
+  const buffer = await response.arrayBuffer();
+  const view = new DataView(buffer);
+  let offset = 0;
+  for (const sample of $("mode-list").querySelectorAll("canvas")) {
+    const end = offset + 2 + 16 * view.getUint16(offset, true);
+    const context = sample.getContext("2d");
+    context.scale(sample.width / 466, sample.height / 466);
+    drawOrbitFrame(context, buffer.slice(offset, end));
+    offset = end;
+  }
+}
+if (!isGifs) drawSamples().catch(() => {
+  for (const sample of $("mode-list").querySelectorAll("canvas")) sample.hidden = true;
+});
 $("palette").onchange = () => {
   queue({ palette: Number($("palette").value), accent: 0 });
   $("accent").value = "#" + currentColor().toString(16).padStart(6, "0");
