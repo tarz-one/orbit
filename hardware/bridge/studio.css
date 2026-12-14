@@ -88,6 +88,7 @@ input[type=color]#accent{padding:1px 4px;width:53px;height:33px;cursor:pointer}
 summary{cursor:pointer;font-weight:550}
 @media(min-width:791px){
   [data-page=gifs] .sim-stage,.studio-workspace:has(#gif-edit:not([hidden])) .sim-stage{position:sticky;top:24px}
+  .mac-window [data-page=gifs] .sim-stage,.mac-window .studio-workspace:has(#gif-edit:not([hidden])) .sim-stage{top:112px}
 }
 @media(max-width:920px){.studio-workspace{grid-template-columns:1.05fr 1fr;gap:3%}.preview-tools{gap:5px}}
 @media(max-width:790px){

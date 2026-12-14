@@ -89,9 +89,9 @@ def package():
                     "Orbit_Display/visual_engine.cpp", "-o", BRIDGE / "OrbitPreview.dll"], check=True)
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     subprocess.run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
-                    "/win32icon:windows/Orbit.ico", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
+                    f"/win32icon:{ROOT / 'windows' / 'Orbit.ico'}", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
                     *[f"/r:{APP / dll}" for dll in assemblies],
-                    f"/out:{APP / 'Orbit Studio.exe'}", "windows/Orbit.cs"], check=True)
+                    f"/out:{APP / 'Orbit Studio.exe'}", ROOT / "windows/Orbit.cs"], check=True)
     shutil.make_archive(str(BUILD / f"Orbit-Studio-{VERSION}-Windows-x64"), "zip",
                         root_dir=APP.parent, base_dir=APP.name)
 
