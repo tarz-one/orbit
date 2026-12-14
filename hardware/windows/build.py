@@ -3,6 +3,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -16,7 +17,7 @@ BRIDGE = APP / "bridge"
 NOTICES = APP / "Licenses"
 PY = "3.13.17"
 WEB = "1.0.4370.26"
-VERSION = "0.11.1"
+VERSION = "0.11.2"
 
 
 def download(url, digest):
@@ -33,6 +34,9 @@ def package():
     if sys.platform != "win32" or sys.version_info[:2] != (3, 13) or sys.maxsize <= 2**32:
         raise SystemExit("Build with 64-bit Python 3.13 on Windows.")
     os.chdir(ROOT)
+    iscc = os.environ.get("ISCC") or shutil.which("ISCC.exe")
+    if not iscc:
+        raise SystemExit("Install Inno Setup 7 and set ISCC to its ISCC.exe path.")
     APP.mkdir(parents=True, exist_ok=False)
     NOTICES.mkdir()
     BRIDGE.mkdir()
@@ -91,9 +95,18 @@ def package():
     subprocess.run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                     f"/win32icon:{ROOT / 'windows' / 'Orbit.ico'}", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
                     *[f"/r:{APP / dll}" for dll in assemblies],
-                    f"/out:{APP / 'Orbit Studio.exe'}", ROOT / "windows/Orbit.cs"], check=True)
-    shutil.make_archive(str(BUILD / f"Orbit-Studio-{VERSION}-Windows-x64"), "zip",
-                        root_dir=APP.parent, base_dir=APP.name)
+                    f"/out:{APP / 'Orbit Studio.exe'}", ROOT / "windows/Orbit.cs",
+                    ROOT / "windows/WindowLayout.cs"], check=True)
+    # Reuse the embedded 256 px PNG as Setup's small header image.
+    icon = Path("windows/Orbit.ico").read_bytes()
+    for i in range(struct.unpack_from("<H", icon, 4)[0]):
+        w, h, length, offset = struct.unpack_from("<BB6xII", icon, 6 + 16 * i)
+        if w == h == 0:
+            (BUILD / "Orbit.png").write_bytes(icon[offset:offset + length])
+            break
+    else:
+        raise ValueError("Expected a 256 px Orbit icon")
+    subprocess.run([iscc, "/Qp", f"/DOrbitVersion={VERSION}", ROOT / "windows/Orbit.iss"], check=True)
 
 
 if __name__ == "__main__":

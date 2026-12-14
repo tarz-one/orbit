@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("Orbit Studio")]
-[assembly: System.Reflection.AssemblyVersion("0.11.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.11.2.0")]
 
 sealed class Orbit : Form {
     readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill };
@@ -21,6 +21,9 @@ sealed class Orbit : Form {
     readonly bool smoke;
     readonly string home;
     readonly int port;
+    double dpiScale;
+    bool lastMaximized;
+    string WindowSettings { get { return Path.Combine(home, "window.txt"); } }
     Process bridge;
     bool closing;
     int result = 1;
@@ -53,11 +56,24 @@ sealed class Orbit : Form {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Orbit Studio");
         Text = "Orbit Studio";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScaleDimensions = new SizeF(96, 96);
-        MinimumSize = new Size(720, 520);
-        ClientSize = new Size(1160, 790);
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        using (var graphics = CreateGraphics()) dpiScale = graphics.DpiX / 96.0;
+        MinimumSize = WindowLayout.Minimum(area, dpiScale);
+        Bounds = WindowLayout.Restore(area, dpiScale, WindowSettings, out lastMaximized);
+        if (lastMaximized) WindowState = FormWindowState.Maximized;
+        Resize += delegate {
+            if (WindowState == FormWindowState.Minimized) return;
+            lastMaximized = WindowState == FormWindowState.Maximized;
+            UpdateZoom();
+        };
+        FormClosing += delegate {
+            if (!smoke && result == 0) {
+                var size = WindowState == FormWindowState.Normal ? Size : RestoreBounds.Size;
+                WindowLayout.Save(size, lastMaximized, dpiScale, WindowSettings);
+            }
+        };
         Controls.Add(browser);
         Shown += Start;
         FormClosed += delegate {
@@ -70,6 +86,12 @@ sealed class Orbit : Form {
                 bridge.Dispose();
             }
         };
+    }
+
+    void UpdateZoom() {
+        if (closing || browser.CoreWebView2 == null) return;
+        double zoom = WindowLayout.Zoom(ClientSize, dpiScale);
+        if (Math.Abs(browser.ZoomFactor - zoom) > 0.001) browser.ZoomFactor = zoom;
     }
 
     static string LanAddress() {
@@ -129,6 +151,7 @@ sealed class Orbit : Form {
             browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
             browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             browser.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            UpdateZoom();
             browser.CoreWebView2.Navigate(address + "/modes");
             if (smoke) {
                 for (int i = 0; i < 80; ++i) {
