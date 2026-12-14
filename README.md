@@ -1,19 +1,17 @@
 # Orbit
 
-Orbit is a Mac app for turning round ESP32 touchscreens into interactive art. Play a loop on one display or pair two so a wave can travel from one screen to the other.
+Orbit is a Mac app for turning a round ESP32 touchscreen into interactive art. Plug it in over USB, flash it from Orbit, then control it over Wi-Fi.
 
-Connect a **Waveshare ESP32-S3-Touch-AMOLED-1.43** over USB, flash it from Orbit, then pair it over Wi-Fi. Import a GIF or tune a generative scene. Choose **Left**, **Right** or **Both** and press **Send** once, or turn on **Live** to follow your edits.
+Tune a generative scene, import a GIF or loop part of a video. **Send** a scene once, turn on **Live** to follow your edits, or **Stream** a full clip from your Mac.
 
-## Try the browser preview
+[Build the Mac app](hardware/README.md) · [Download the browser preview](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip) · [Contribute](hardware/README.md#contribute)
 
-This repo currently contains the interactive preview. The Mac app and firmware are separate.
+![Orbit’s single-display editor showing Liquid, a set of rippling contours, alongside speed, size, glow and palette controls](hardware/modes.png)
 
-[Download the ZIP](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip), unzip it and open `index.html`. Pluck a string in **Resonance**, tap an eclipse in **Totality** or drag through **Gravity**. No hardware needed.
+One **Waveshare ESP32-S3-Touch-AMOLED-1.43** is enough. Control up to six displays individually or together. An optional two-screen canvas lets a wave travel from one screen to the other.
 
-![A wave travels across two round displays in Resonance](preview.png)
+**Experimental release.** The original app ran on two physical displays. Video streaming and six-display control have been tested in software.
 
-## Contribute
-
-New interactions, artwork and fixes are welcome. [Open an issue](https://github.com/tarz-one/orbit/issues) or send a pull request. Run `python3 smoke.py` with Node.js 18+ to check the simulations.
+No hardware? Unzip the download and open `index.html` to play three scenes offline.
 
 [MIT License](LICENSE) · Bryan Assi

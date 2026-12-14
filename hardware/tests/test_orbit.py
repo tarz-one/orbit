@@ -1,0 +1,278 @@
+"""Run after building with python3 -B -m unittest discover -s tests -v. No physical board required."""
+
+import hashlib
+import io
+from types import SimpleNamespace
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bridge"))
+import media
+import orbit_studio
+from orbit_studio import Studio
+from orbit_canvas import Canvas
+import server
+
+BUNDLE = ROOT / "build/Orbit Studio.app/Contents/Resources/bridge"
+PANELS = [f"{index:012x}" for index in range(1, 7)]
+
+
+def wait_until(read, timeout=12):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = read()
+        if result:
+            return result
+        time.sleep(0.025)
+    raise AssertionError("Timed out waiting for Orbit")
+
+
+class OrbitTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.app = self.make_app()
+
+    def make_app(self):
+        app = Studio(self.base, BUNDLE)
+        app.canvas = Canvas(self.base, app)
+        self.addCleanup(app.video.stop)
+        return app
+
+    def connect(self, count=1, version=10):
+        for mac in PANELS[:count]:
+            self.app.observe(version, 1, "", panel={"connection": "wifi"}, mac=mac)
+
+    def group(self, prefix="all:"):
+        return next(
+            row["id"] for row in self.app.status()["targets"] if row["id"].startswith(prefix)
+        )
+
+    def generate(self, extension):
+        path = self.base / ("moving." + extension)
+        subprocess.run(
+            [
+                str(media.FFMPEG),
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=96x64:rate=12:duration=2",
+                str(path),
+            ],
+            check=True,
+        )
+        job = self.app.import_media(path.read_bytes(), path.name)
+        result = wait_until(
+            lambda: next(
+                (row for row in self.app.status()["gifResults"] if row["id"] == job["id"]), None
+            )
+        )
+        self.assertEqual(result["state"], "done", result)
+        return job["id"]
+
+    def test_solo_without_canvas_pair(self):
+        app = self.app
+        app.apply({"mode": "gravity"})
+        self.connect()
+        self.assertEqual(len(app.status()["targets"]), 1)
+        self.assertEqual(app.status()["draft"]["mode"], "gravity")
+        self.assertEqual(app.device_settings(10, PANELS[0])["mode"], "nucleus")
+        app.send(PANELS[0])
+        self.assertEqual(app.device_settings(10, PANELS[0])["mode"], "gravity")
+        app.set_live(True, PANELS[0])
+        app.apply({"bounce": 0.4}, PANELS[0])
+        self.assertEqual(app.device_settings(10, PANELS[0])["bounce"], 0.4)
+        app.set_live(False, PANELS[0])
+        app.apply({"bounce": 0.2}, PANELS[0])
+        self.assertEqual(app.device_settings(10, PANELS[0])["bounce"], 0.4)
+        self.assertEqual(self.make_app().status()["draft"]["bounce"], 0.2)
+
+    def test_six_independent_then_all_then_pair(self):
+        app = self.app
+        self.connect(6)
+        for index, mac in enumerate(PANELS):
+            app.select(mac)
+            app.apply({"mode": orbit_studio.MODES[index + 1]})
+            app.send(mac)
+        self.assertEqual(
+            [app.device_settings(10, m)["mode"] for m in PANELS], orbit_studio.MODES[1:7]
+        )
+        self.assertEqual(app.select(PANELS[2])["draft"]["mode"], "sigil")
+        group = self.group()
+        self.assertEqual(app.select(group)["previewSource"], PANELS[2])
+        app.apply({"mode": "liquid"})
+        self.assertEqual(self.make_app().status()["draft"]["mode"], "liquid")
+        app.set_live(True, group)
+        app.apply({"speed": 1.5}, group)
+        self.assertTrue(all(app.device_settings(10, m)["speed"] == 1.5 for m in PANELS))
+        app.set_live(False, group)
+        app.canvas.pair.update(left=PANELS[0], right=PANELS[1])
+        pair = self.group("pair:")
+        app.select(pair)
+        app.apply({"mode": "gravity"})
+        app.send(pair)
+        self.assertEqual(
+            [app.device_settings(10, m)["mode"] for m in PANELS], ["gravity"] * 2 + ["liquid"] * 4
+        )
+
+    def test_changed_destination_cannot_broadcast(self):
+        self.connect(2)
+        old = self.group()
+        self.app.select(old)
+        self.connect(3)
+        with self.assertRaises(ValueError):
+            self.app.send(old)
+        self.assertEqual(self.app.device_settings(10, PANELS[2])["revision"], 1)
+
+    def test_preview_frames(self):
+        for mode in orbit_studio.MODES[1:7]:
+            self.app.apply({"mode": mode})
+            self.assertGreater(len(self.app.frame({})), 2)
+        for work in range(4):
+            self.assertGreater(len(self.app.canvas.frame({"work": [str(work)]})), 4)
+
+    def test_media_import_position_trim_delivery(self):
+        app = self.app
+        self.connect(2)
+        for ext in ("gif", "mp4", "mov"):
+            asset = self.generate(ext)
+            app.apply({"mode": "gif", "asset": asset, "gifX": 10, "gifY": -4, "gifScale": 125})
+            app.send(PANELS[0])
+            controls = app.device_settings(10, PANELS[0])
+            data = app.asset(controls["asset"])
+            self.assertEqual(data[:4], b"ORBG")
+            self.assertEqual(hashlib.sha256(data).hexdigest(), controls["assetHash"])
+            self.assertNotEqual(controls["asset"], asset)
+            self.assertTrue(app.packed_asset(controls["asset"]))
+            self.assertEqual(app.device_settings(10, PANELS[1])["asset"], "")
+        job = app.edit_gif({"id": asset, "start": 0.5, "duration": 1, "fit": "cover"})
+        trimmed = wait_until(
+            lambda: next((item for item in app.status()["assets"] if item["id"] == job["id"]), None)
+        )
+        self.assertEqual(trimmed["frames"], 12)
+        self.assertEqual(trimmed["kind"], "video")
+        with self.assertRaises(ValueError):
+            app.import_media(b"not a movie!", "clip.mov")
+
+    def test_stream_target_isolation_stop_and_version(self):
+        asset = self.generate("mp4")
+        app = self.app
+        self.connect(6, 9)
+        app.apply({"mode": "gif", "asset": asset})
+        start = {"enabled": True, "asset": asset}
+        with self.assertRaises(ValueError):
+            app.stream(start, PANELS[0], PANELS[0])
+        self.connect(6)
+        app.stream(start, PANELS[0], PANELS[0])
+        first = wait_until(lambda: app.video.read(PANELS[0]))
+        self.assertEqual(len(first), 192 * 192 * 2)
+        self.assertIsNone(app.video.read(PANELS[1]))
+        app.stream({"enabled": False}, None, None)
+        self.assertIsNone(app.video.read(PANELS[0]))
+        group = self.group()
+        app.select(group)
+        app.apply({"mode": "gif", "asset": asset})
+        app.stream(start, group, PANELS[0])
+        wait_until(lambda: app.video.read(PANELS[0]))
+        for mac in PANELS:
+            self.assertEqual(len(app.video.read(mac)), media.FRAME_BYTES)
+        self.assertEqual(app.video.status()["receiving"], 6)
+        wait_until(lambda: not app.video.status()["active"])
+        self.assertEqual(app.device_settings(10, PANELS[0])["mode"], "nucleus")
+
+    def test_pairing_and_network_boundaries(self):
+        session = server.PairingSession()
+        code = session.issue()["code"]
+        self.assertTrue(session.redeem(code))
+        self.assertFalse(session.redeem(code))
+        token = secrets.token_hex(32)
+
+        def allowed(path, auth):
+            return server.allow_request(
+                "192.168.1.2", "192.168.1.3:18766", path, auth, "192.168.1.3", 18766, token
+            )
+
+        self.assertFalse(allowed("/device", ""))
+        self.assertTrue(allowed("/device", "Bearer " + token))
+        self.assertFalse(allowed("/studio/status", "Bearer " + token))
+        self.assertFalse(allowed("/firmware/status", "Bearer " + token))
+
+    def test_authenticated_video_over_the_device_protocol(self):
+        # Exercise the same HTTP parser and app routes as a real panel, with no listener.
+        args = SimpleNamespace(lan_ip="192.168.1.5", support=self.base, port=18766)
+        with patch.object(server, "Studio", return_value=self.app):
+            handler = server.make_handler(args)
+        token = (self.base / "pairing-key").read_text()
+
+        def request(mac, key, version=10):
+            socket = SimpleNamespace()
+            raw = (
+                f"GET /device HTTP/1.0\r\nHost: {args.lan_ip}:{args.port}\r\n"
+                f"Authorization: Bearer {key}\r\nX-Round-Device: round-{mac}\r\n"
+                f"X-Orbit-Firmware: {version}\r\nX-Orbit-Stream: rgb565le-192\r\n\r\n"
+            )
+            socket.makefile = lambda *_: io.BytesIO(raw.encode())
+            result = io.BytesIO()
+            socket.sendall = result.write
+            handler(socket, ("192.168.1.10", 8000), None)
+            return result.getvalue().split(b"\r\n\r\n", 1)
+
+        self.assertIn(b"403", request(PANELS[0], "")[0])
+        for mac in PANELS:
+            header, body = request(mac, token)
+            self.assertEqual(json.loads(body)["controls"]["mode"], "nucleus")
+        asset = self.generate("mov")
+        self.app.apply({"mode": "gif", "asset": asset})
+        self.app.stream({"enabled": True, "asset": asset}, PANELS[0], PANELS[0])
+        wait_until(lambda: self.app.video.read(PANELS[0]))
+        headers, pixels = request(PANELS[0], token)
+        self.assertIn(b"application/octet-stream", headers)
+        self.assertEqual(len(pixels), media.FRAME_BYTES)
+        self.assertIn(b"application/json", request(PANELS[1], token)[0])
+        self.assertIn(b"application/json", request(PANELS[0], token, 9)[0])
+        self.app.video.stop()
+        self.assertIn(b"application/json", request(PANELS[0], token)[0])
+
+    def test_flash_requires_usb_and_explicit_confirmation(self):
+        calls = []
+        port = "/dev/cu.usbmodemORBITTEST"
+
+        def run(cmd, **kw):
+            calls.append(cmd[1])
+            data = {
+                "detected_ports": [
+                    {
+                        "port": {
+                            "address": port,
+                            "protocol": "serial",
+                            "properties": {"vid": "0x303a"},
+                        }
+                    }
+                ]
+            }
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(data))
+
+        self.app.runner = run
+        with patch.object(orbit_studio, "CLI", Path(sys.executable)):
+            with self.assertRaises(ValueError):
+                self.app.update_firmware({"port": port})
+            req = {"port": port, "confirm": "replace-display-firmware"}
+            with self.assertRaises(ValueError):
+                self.app.update_firmware(req)
+            self.assertNotIn("upload", calls)
+            req["model"] = "ESP32-S3-Touch-AMOLED-1.43"
+            self.app.update_firmware(req)
+            wait_until(lambda: self.app.firmware["state"] == "done")
+            self.assertEqual(calls.count("upload"), 1)

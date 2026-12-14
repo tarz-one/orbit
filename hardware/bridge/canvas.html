@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · Shared canvas</title><style>__STYLE__
+.canvas-page{max-width:1120px;margin:auto}.canvas-page h1{margin:0}.canvas-page .lead{margin:.6rem 0 1.7rem;color:var(--muted)}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,245px);gap:clamp(20px,3.2vw,40px);align-items:center}
+.bench h2,.hardware h2{font-size:17px;letter-spacing:-.025em;margin:0}.glass{padding:24px 18px 16px;background:radial-gradient(ellipse at 50% 42%,#14254d 0%,#091226 63%,#060c1a 100%);border:1px solid var(--line);border-radius:22px;min-width:0}
+.bench-head,.hardware-head,.transport,.choice,.slots,.usb-controls{display:flex;align-items:center;gap:10px}.bench-head,.hardware-head{justify-content:space-between}.bench-head{padding-inline:5px}
+.choice{gap:2px;border:1px solid #35476d;background:#081124;border-radius:8px;padding:2px}.choice button,.pause{color:#a8bbda;font:inherit;font-size:12px;cursor:pointer;background:transparent;border:0;padding:6px 11px;border-radius:5px}.choice button[aria-pressed=true]{color:white;background:#294c87}.choice button:focus-visible,.dial:focus-visible,.pause:focus-visible{outline:2px solid #a7dcff;outline-offset:3px}
+.pair-art{display:flex;align-items:center;gap:var(--world-gap,3.32%);margin:28px 0 17px}.dial{flex:1;min-width:0;aspect-ratio:1;border-radius:100%;padding:0;border:0;background:#000;overflow:hidden;box-shadow:0 0 0 1px #5979a7,0 0 0 4px #0c1831,0 0 16px #367aff33;cursor:crosshair}.dial canvas{display:block;width:100%;height:100%}
+.dial-captions{display:flex;justify-content:space-around;font-size:12px;color:#adbfdb}.transport{margin-top:15px;justify-content:center}.pause{color:#d3e4ff;text-decoration:underline;text-underline-offset:4px}
+.settings{display:grid;gap:20px}.settings label,.settings legend{font-size:13px;color:var(--ink)}.settings label>span{float:right;color:var(--muted);font-variant-numeric:tabular-nums}.settings input[type=range]{display:block;width:100%;margin:12px 0 0;accent-color:#78aaff}.settings select,.usb-controls select{display:block;color:var(--ink);background:#091328;border:1px solid #33476c;padding:9px 10px;border-radius:7px;width:100%;font:inherit;font-size:13px}.settings select{margin-top:8px}
+.settings .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.settings .live{display:flex;gap:6px;align-items:center}.settings input[type=checkbox]{accent-color:#779fff}.caption,.feedback{font-size:12px;line-height:1.55;color:var(--muted)}.feedback{color:#b5daff;min-height:1.5em;margin:.65rem 0 0}
+.hardware{border-top:1px solid var(--line);margin-top:26px;padding-top:20px}.slots{align-items:stretch;gap:22px;margin:13px 0}.slot{flex:1;border-left:2px solid #415b85;padding-left:12px}.slot strong{display:block;font-size:13px}.slot small{color:var(--muted);font-size:12px}.usb-controls{flex-wrap:wrap;margin-top:12px}.usb-controls select{width:auto;flex:1;min-width:150px}
+@media(max-width:760px){.bench{grid-template-columns:1fr}.settings{grid-template-columns:1fr 1fr;gap:16px}.settings h2,.settings .caption{grid-column:1/-1}.glass{padding:18px 13px}.hardware{margin-top:16px}}@media(max-width:430px){.settings{grid-template-columns:1fr}.bench-head{gap:4px}.choice button{padding:6px 8px}}
+.usb-controls[hidden],.settings [hidden]{display:none}.dial{touch-action:none}.hardware-head{flex-wrap:wrap}.hardware-actions{display:flex;gap:8px;flex-wrap:wrap}.hardware-actions .button{white-space:nowrap}
+.canvas-page{--art-color:#8ab5ff;padding:clamp(22px,4vw,44px);max-width:1180px}
+.works{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:19px 0 23px}
+.art-choice{--mark:#8ab5ff;display:grid;gap:5px;text-align:left;justify-items:stretch;overflow:hidden;padding:6px 6px 8px;border:1px solid #263650;border-radius:10px;color:#afbdd2;background:#070c17;font:500 13px/1.25 var(--display)}
+.art-choice>span:last-child{padding-left:5px}.art-choice:hover{border-color:#627899;color:white}.art-choice[aria-pressed=true]{border-color:var(--mark);color:white;box-shadow:inset 0 -2px var(--mark)}
+.thumb{display:block;width:100%;aspect-ratio:440/172;background-image:url(data:image/webp;base64,__ART_PLATES__);background-size:400% auto;background-position:var(--pos) center;background-repeat:no-repeat}
+.glass{background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--art-color) 12%,#060b16),#070c18 72%);border-radius:14px}.bench-head h2{font-size:23px}.bench-head{gap:8px}
+.art-hint{line-height:1.5;color:#bdcbe0;font-size:13px;min-height:1.5em;margin:7px 5px 0}
+.settings input[type=range]{accent-color:var(--art-color)}.settings label>strong{font:inherit}
+.pair-art{margin:22px 2px 12px}.dial{box-shadow:0 0 0 1px #667d9f,0 0 0 4px #0b1120}
+.settings{gap:15px}.hardware .caption+.caption{margin-top:4px}
+.alignment-controls{padding:16px 0;border-top:1px solid var(--line);margin-top:14px}.alignment-controls[hidden]{display:none}
+.alignment-controls p{margin:6px 0 12px}.alignment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:12px 0 16px}
+.alignment-fields label{font-size:12px;color:var(--ink)}.alignment-fields output{float:right;color:#b2e9dc;font-variant-numeric:tabular-nums}
+.alignment-fields input{width:100%;margin:7px 0 0;accent-color:#8ee7ce}.alignment-controls .actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:510px){.works{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.art-choice{grid-template-columns:64px 1fr;align-items:center;padding:5px 5px 5px 3px}.art-choice>span:last-child{padding:0}.thumb{aspect-ratio:2}.bench-head h2{font-size:20px}}
+.pair-mode{display:flex;gap:9px;align-items:center;font-weight:600}.pair-mode input{accent-color:#779fff}.wifi-share{margin:15px 0}.wifi-share .feedback:empty{display:none}</style><body><main class="canvas-page">
+<header><h1>Shared canvas</h1></header>
+<div class="works" role="group" aria-label="Choose an artwork">
+<button class="art-choice" style="--pos:0%;--mark:#8ab5ff" data-work="0" aria-pressed="true"><span class="thumb" aria-hidden="true"></span><span>Comet relay</span></button>
+<button class="art-choice" style="--pos:33.33333%;--mark:#8ee7ce" data-work="1" aria-pressed="false"><span class="thumb" aria-hidden="true"></span><span>Murmuration</span></button>
+<button class="art-choice" style="--pos:66.66667%;--mark:#c3a3ff" data-work="2" aria-pressed="false"><span class="thumb" aria-hidden="true"></span><span>Resonance</span></button>
+<button class="art-choice" style="--pos:100%;--mark:#ffb37d" data-work="3" aria-pressed="false"><span class="thumb" aria-hidden="true"></span><span>Totality</span></button>
+</div>
+<div class="bench"><section class="glass" aria-label="Interactive two-display preview"><div class="bench-head"><h2 id="work-title">Comet relay</h2><div class="choice" aria-label="Simulated proximity"><button id="near" aria-pressed="true">Nearby</button><button id="apart" aria-pressed="false">Apart</button></div></div>
+<p class="art-hint" id="art-hint">Tap either sky to send the comet across the gap.</p>
+<div class="pair-art" id="world"><button class="dial" id="left-dial" aria-label="Launch from the left display"><canvas width="466" height="466"></canvas></button><button class="dial" id="right-dial" aria-label="Launch from the right display"><canvas width="466" height="466"></canvas></button></div>
+<div class="dial-captions"><span>Left</span><span>Right</span></div><div class="transport"><button class="pause" id="pause">Pause preview</button></div></section>
+<section class="settings"><h2>Canvas settings</h2><label id="tuning-row" hidden><strong id="tuning-name">Flock size</strong> <span id="tuning-value">50%</span><input type="range" id="tuning" min="0" max="100" value="50"></label><label>Gap between rims <span id="gap-value">32 px</span><input type="range" id="gap" min="0" max="140" value="32"></label>
+<label class="pair-mode"><input type="checkbox" role="switch" id="pair-mode"> Pair for shared artwork</label>
+<label id="range-row">Show shared artwork<select id="mode"><option value="1">When nearby</option><option value="2">Anywhere in radio range</option></select></label>
+<div class="actions"><button class="button primary" id="send" disabled>Send to displays</button><label class="live"><input type="checkbox" id="live" disabled>Live</label></div><div class="caption" id="delivery">Preview edits stay on this Mac.</div></section></div>
+<section class="hardware"><div class="hardware-head"><h2>Your displays</h2><div class="hardware-actions"><button class="button" id="align" aria-expanded="false" aria-controls="alignment-controls" disabled>Align displays</button><button class="button" id="swap" disabled>Swap sides</button><button class="button" id="find">Find USB displays</button></div></div>
+<section class="alignment-controls" id="alignment-controls" hidden aria-labelledby="alignment-title"><h2 id="alignment-title">Align the glass</h2>
+<p class="caption">Turn each cyan line until it points through both centers. Adjust the right picture’s height to join the line, then use the gap to line up the gold and violet diagonals.</p>
+<div class="alignment-fields">
+<label>Left rotation <output id="angle-left-value">0°</output><input id="angle-left" type="range" min="-1800" max="1800" step="1"></label>
+<label>Right rotation <output id="angle-right-value">0°</output><input id="angle-right" type="range" min="-1800" max="1800" step="1"></label>
+<label>Right picture height <output id="height-value">0 px</output><input id="height" type="range" min="-260" max="260" step="1"></label>
+<label>Gap between lit rims <output id="align-gap-value">32 px</output><input id="align-gap" type="range" min="0" max="255" step="1"></label>
+</div><div class="actions"><button class="button primary" id="align-save">Save and return to artwork</button><button class="button" id="align-cancel">Cancel</button></div>
+<p class="feedback" id="align-feedback" role="status"></p></section>
+<div class="slots"><div class="slot"><strong id="left-name">Left display</strong><small id="left-state">Checking…</small><div><small id="left-motion"></small></div></div><div class="slot"><strong id="right-name">Right display</strong><small id="right-state">Checking…</small><div><small id="right-motion"></small></div></div></div>
+<div id="home-wifi" class="wifi-share" hidden><button class="button" id="share-wifi">Set up independent Wi-Fi</button><div id="wifi-confirm" hidden><p class="caption" id="wifi-prompt"></p><button class="button primary" id="wifi-allow">Share once</button> <button class="button" id="wifi-cancel">Cancel</button></div><p class="feedback" id="wifi-progress" role="status"></p></div>
+<p class="caption" id="link-info">Assign each display once over USB. Either one can then run on external power.</p>
+<p class="caption" id="work-help" hidden>Swipe up or down on either display to change artwork.</p><p class="caption" id="motion-help" hidden>For flat screens, hold each face until the prompt appears, then swipe toward your right on both.</p>
+<div class="usb-controls" id="usb-tools" hidden><select id="usb" aria-label="USB display"></select><button class="button" id="assign-left">Assign left</button><button class="button" id="assign-right">Assign right</button><button class="button" id="remove">Remove assignment</button></div>
+<p class="feedback" id="note" role="status" aria-live="polite"></p></section></main><script>__SCRIPT__</script></body></html>

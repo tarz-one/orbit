@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · Display</title><style>__ORBIT_STYLE__
+__STUDIO_STYLE__</style><main>
+<header class="page-head"><div><h1>Connect a display</h1></div><a class="button" href="/modes">Preview modes</a></header>
+<p class="setup-intro">Start with one display. Repeat for up to six on the same Wi-Fi network.</p>
+<section class="firmware-panel" aria-labelledby="firmware-title">
+<div class="firmware-heading"><div><h2 id="firmware-title">Flash over USB</h2><p>Waveshare ESP32-S3-Touch-AMOLED-1.43 · Orbit firmware 10</p></div>
+<button class="button" id="firmware-refresh">Check USB</button></div>
+<div class="firmware-controls"><select id="firmware-port" aria-label="USB display"><option>Checking USB…</option></select>
+<button class="button primary" id="firmware-update" disabled>Flash display…</button></div>
+<p id="firmware-status" role="status">Checking USB…</p>
+<progress id="firmware-progress" hidden aria-label="Updating display"></progress>
+<div class="firmware-confirm" id="firmware-confirm" hidden>
+<p>Flashing replaces the current firmware on <code id="firmware-device"></code>. Back up anything you need first. Keep USB connected until the board restarts.</p>
+<label><input type="checkbox" id="firmware-model"> This is a Waveshare ESP32-S3-Touch-AMOLED-1.43.</label>
+<p><button class="button primary" id="firmware-install" disabled>Install firmware</button> <button class="button" id="firmware-cancel">Cancel</button></p></div></section>
+<div class="setup-grid"><ol class="steps">
+<li><h3>Join the setup network</h3><p>On your phone, join the Wi-Fi shown on the display and open <code>192.168.4.1</code>. Hold the display for six seconds to reopen setup.</p></li>
+<li><h3>Pair over Wi-Fi</h3><p>Enter your 2.4 GHz network, the network address shown here and a fresh code on the phone. Use a trusted network.</p></li>
+<li><h3>Play something</h3><p>Choose a scene in <a href="/modes">Modes</a> or import a loop in <a href="/gifs">Media</a>. Select a destination, then press Send. <a href="/canvas">Canvas</a> optionally links two displays.</p></li></ol>
+<section class="pairing" aria-labelledby="pair-title"><h2 id="pair-title">Pair over Wi-Fi</h2><label class="field"><span>Mac’s network address</span><div class="input-row"><input id="address" readonly value="__MAC_ADDRESS__"><button class="button" data-copy="address" aria-label="Copy Mac’s network address">Copy</button></div></label>
+<label class="field"><span>Pairing code</span><div class="input-row"><input id="code" class="pair-code" readonly placeholder="••• •••" aria-describedby="code-status" autocomplete="off"><button class="button" id="copy-code" data-copy="code" aria-label="Copy pairing code" disabled>Copy</button></div></label>
+<p id="code-status" class="code-status" role="status">Checking Wi-Fi…</p><button class="button primary" id="new-code" disabled>Get pairing code</button><p class="copy-status" id="copy-status" role="status"></p><p class="pairing-note">Use a new code for each display. Enter your Wi-Fi password only on the display’s setup page.</p>
+</section></div><details class="setup-bottom"><summary>If the display doesn’t connect</summary><p>Keep your Mac and display on the same local network. A code lasts five minutes. If it expires or too many attempts fail, get a new code here and enter it on the display.</p><p>Hold the display for six seconds to open setup; hold for three seconds to leave it. If your Mac’s address changes, update it on the display, then restart Orbit.</p></details></main>
+<script>
+const $=id=>document.getElementById(id);let state='idle',deadline=0,enabled=false;
+async function post(path){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Orbit-Pairing':'1'},body:'{}'});if(!r.ok)throw Error();return r.json();}
+function draw(data){state=data.state;enabled=data.enabled??enabled;deadline=Date.now()+data.expires_in*1000;$('code').value=data.code?data.code.slice(0,3)+' '+data.code.slice(3):'';$('copy-code').disabled=!data.code;$('new-code').disabled=!enabled;$('new-code').textContent=state==='idle'?'Get pairing code':'New code';tick();}
+function tick(){const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));$('code-status').textContent=!enabled?'Join Wi-Fi and restart Orbit to pair.':state==='ready'&&left?`Expires in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:state==='paired'?'Code accepted. Your display is connecting.':state==='locked'?'Too many attempts. Get a new code.':state==='expired'||state==='ready'?'Code expired. Get a new code.':'Ready when you are.';if(state==='ready'&&!left){$('code').value='';$('copy-code').disabled=true;}}
+async function refresh(){try{const r=await fetch('/pairing/status',{cache:'no-store'});if(!r.ok)throw Error();draw(await r.json());}catch{$('code-status').textContent='Orbit is reconnecting…';$('copy-code').disabled=true;}}
+$('new-code').addEventListener('click',async()=>{$('new-code').disabled=true;try{draw(await post('/pairing/code'));$('copy-status').textContent='';}catch{$('code-status').textContent='Couldn’t create a code. Check that Orbit is connected to Wi-Fi.';$('new-code').disabled=!enabled;}});
+document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{const input=$(button.dataset.copy),status=$('copy-status');try{await navigator.clipboard.writeText(button.dataset.copy==='code'?input.value.replace(/ /g,''):input.value);status.textContent=button.dataset.copy==='address'?'Mac’s network address copied.':'Pairing details copied.';}catch{input.focus();input.select();status.textContent='Press ⌘C to copy the selected value.';}}));
+refresh();setInterval(()=>{if(!document.hidden)refresh();},3000);setInterval(tick,1000);
+</script><script src="/firmware.js"></script></html>
