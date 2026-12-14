@@ -1,17 +1,19 @@
 # Orbit
 
-I built Orbit to turn a pair of round ESP32 touchscreens into one interactive artwork. Pluck a string on one screen and the wave travels across the gap to the other.
+Orbit is a Mac app for turning round ESP32 touchscreens into interactive art. Play a loop on one display or pair two so a wave can travel from one screen to the other.
 
-The Mac app flashes a **Waveshare ESP32-S3-Touch-AMOLED-1.43** over USB and pairs it over Wi-Fi. Import a GIF or tune a generative scene, choose **Left**, **Right** or **Both**, then **Send** it once or switch on **Live** to see edits as you make them.
+Connect a **Waveshare ESP32-S3-Touch-AMOLED-1.43** over USB, flash it from Orbit, then pair it over Wi-Fi. Import a GIF or tune a generative scene. Choose **Left**, **Right** or **Both** and press **Send** once, or turn on **Live** to follow your edits.
 
-## Try it without hardware
+## Try the browser preview
 
-This repository contains the **browser preview**. The Mac app and firmware are separate.
+This repo currently contains the interactive preview. The Mac app and firmware are separate.
 
-[Download the preview](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip), unzip it and open `index.html`. Pluck the strings in **Resonance**, tap an eclipse in **Totality** or drag through **Gravity**. It runs offline.
+[Download the ZIP](https://github.com/tarz-one/orbit/archive/refs/heads/main.zip), unzip it and open `index.html`. Pluck a string in **Resonance**, tap an eclipse in **Totality** or drag through **Gravity**. No hardware needed.
 
-![Resonance in the browser preview, with a wave crossing two round displays](preview.png)
+![A wave travels across two round displays in Resonance](preview.png)
 
-[PolyForm Noncommercial 1.0.0](LICENSE) · [Commercial inquiries](https://bryanassi.studio/contact)
+## Contribute
 
-Required Notice: Copyright 2026 Bryan Assi (https://github.com/tarz-one)
+New interactions, artwork and fixes are welcome. [Open an issue](https://github.com/tarz-one/orbit/issues) or send a pull request. Run `python3 smoke.py` with Node.js 18+ to check the simulations.
+
+[MIT License](LICENSE) · Bryan Assi
