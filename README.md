@@ -9,7 +9,7 @@ Orbit is a Mac and Windows app for making interactive art on ESP32 displays. Plu
 
 ![Six animated Orbit modes rendered by the firmware engine. Nucleus, Liquid, Sigil, Entity, Organism and Gravity.](hardware/scenes.webp)
 
-## Install a sketch, then close the laptop
+## Install a sketch
 
 1. Connect one display with a USB data cable. In **Displays**, choose the exact model and flash the bundled firmware once. Back up the board first. If you flashed from 0.13.0, update again for USB installs.
 2. Open **Sketches → Gallery → Focus timer** or import a trusted JavaScript file and choose **Run sketch**.
@@ -45,4 +45,4 @@ Check the complete model before flashing. The **1.43C** and **1.75C** are differ
 
 **[Request a board](https://github.com/tarz-one/orbit/issues/new?template=board-request.yml)** · **[Report a test](https://github.com/tarz-one/orbit/issues/new?template=board-test.yml)** · [Test sketch and driver guide](hardware/boards/README.md#test-a-board)
 
-[Setup and test coverage](hardware/README.md) · [Contribute](hardware/README.md#contribute) · [MIT License](LICENSE) · Bryan Assi
+[Setup and test coverage](hardware/README.md) · [Contribute](hardware/README.md#contribute) · [MIT License](LICENSE) 
