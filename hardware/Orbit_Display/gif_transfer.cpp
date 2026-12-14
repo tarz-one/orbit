@@ -190,3 +190,5 @@ bool loadOrbitGif(const OrbitControls& clip,const String& address,const String& 
   snprintf(gif.id,sizeof(gif.id),"%s",clip.asset);
   return true;
 }
+
+bool orbitStorageReady() { return openCache(); }

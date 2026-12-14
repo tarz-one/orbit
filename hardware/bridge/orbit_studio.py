@@ -173,6 +173,7 @@ class Studio:
         self.group_source = None
         self.legacy_preview = None
         self.reports = {}
+        self.installs = {}
         self.live = False
         self.presets = {}
         self.gif_scales = {}
@@ -555,6 +556,7 @@ class Studio:
             # display's existing artwork preference. An explicit Send takes it over.
             keep_artwork = position_edit and not (self.canvas and self.canvas.status()["mode"])
             for mac in ids:
+                self.installs.pop(mac, None)
                 current = self._desired(mac)
                 same_gif = (
                     current["mode"] == self.draft["mode"] == "gif"
@@ -748,6 +750,8 @@ class Studio:
             return "loading"
         if not device or time.time() - device["at"] >= 15:
             return "offline"
+        if device.get("standalone", "").startswith("running,") and device.get("presented", {}).get("face")==12:
+            return "standalone"
         if device["version"] < 8 and paired_canvas:
             return "update_required" if config.get("solo") else "canvas"
         if device["revision"] == 0:
@@ -786,6 +790,7 @@ class Studio:
                         "id": mac,
                         "name": choices.get(mac, "Display"),
                         "device": device,
+                        "install": self._install_state(mac, device),
                         "config": dict(cfg),
                         "previewAsset": wire_asset(self.draft, device["version"])
                         if device
@@ -928,6 +933,51 @@ class Studio:
             if size < 2:
                 raise ValueError("The preview could not render this frame")
             return bytes(out[:size])
+
+    def install_sketch(self, source, destination, preview_source):
+        """Offer only to explicitly selected, recently connected direct boards."""
+        if not isinstance(source, str) or not source.strip() or "\0" in source:
+            raise ValueError("Choose a JavaScript sketch first.")
+        payload = ("// Orbit " + secrets.token_hex(8) + "\n" + source).encode()
+        if len(payload) > 16384:
+            raise ValueError("Keep standalone sketches below 16 KB or use Stream sketch.")
+        with self.lock:
+            self._check_target(destination, preview_source)
+            targets = self._target_ids()
+            if not destination or not targets or not preview_source:
+                raise ValueError("Choose a connected display.")
+            if self.live or self.video.status()["active"] or self.firmware["state"] == "working":
+                raise ValueError("Stop Live, streaming or the USB update before installing.")
+            for mac in targets:
+                row = self.reports.get(mac, {})
+                if time.time() - row.get("at", 0) > 5 or row.get("connection") != "wifi":
+                    raise ValueError("Connect every selected display directly over Wi-Fi.")
+                if row.get("version", 0) < 12 or not row.get("standalone"):
+                    raise ValueError("Update to firmware 12 in Displays to install sketches.")
+                if self._install_state(mac, row)["phase"] in ("queued", "confirm", "testing"):
+                    raise ValueError("Another install is waiting. Finish it on the display first.")
+            digest = hashlib.sha256(payload).hexdigest()
+            for mac in targets:
+                self.installs[mac] = dict(digest=digest, payload=payload,
+                                          expires=time.monotonic() + 20)
+            return {"id": digest, "count": len(targets)}
+
+    def _install_state(self, mac, row):
+        phase, _, digest = (row or {}).get("standalone", "idle").partition(",")
+        job = self.installs.get(mac)
+        if job:
+            if job["digest"] == digest or time.monotonic() > job["expires"]:
+                self.installs.pop(mac, None)
+            else:
+                phase, digest = "queued", job["digest"]
+        return dict(phase=phase, id=digest)
+
+    def sketch_offer(self, mac, report):
+        with self.lock:
+            if self._install_state(mac, {"standalone": report})["phase"] == "queued":
+                job = self.installs[mac]
+                return job["digest"], job["payload"]
+        return None
 
     def start_sketch(self, destination, preview_source):
         with self.lock:

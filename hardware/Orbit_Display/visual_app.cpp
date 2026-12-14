@@ -1,5 +1,6 @@
 #include "visual_app.h"
 #include "usage_network.h"
+#include "standalone.h"
 #include "visual_engine.h"
 #include "gif_scaling.h"
 #include "alert_wash.h"
@@ -51,6 +52,9 @@ orbit_motion::Orientation orientation;
 OrbitGif gif;
 uint8_t* livePixels = nullptr;
 uint16_t liveTaps = 0;
+uint8_t* localPixels=nullptr;
+bool installing=false, confirmingTouch=false;
+lv_obj_t* installLabel=nullptr;
 uint32_t liveAt = 0;
 int16_t gifAxis[visual::kSize];
 int mappedGifScale = 0;
@@ -127,15 +131,16 @@ void announce() {
   lv_label_set_text(modeTitle,name);modeSince=lv_tick_get();
 }
 void render(lv_event_t* event) {
-  if(current.setup)return;
+  if(current.setup || installing)return;
   lv_draw_ctx_t* ctx=lv_event_get_draw_ctx(event);
   const lv_area_t& area=*ctx->buf_area;const lv_area_t& clip=*ctx->clip_area;
-  if(!livePixels && (showingCanvas||(activeMode>=1&&activeMode<=6))&&frame) {
+  auto* raster=livePixels?livePixels:localPixels;
+  if(!raster && (showingCanvas||(activeMode>=1&&activeMode<=6))&&frame) {
     visual::Surface surface{(uint16_t*)ctx->buf,area.x1,area.y1,area.x2-area.x1+1,area.y2-area.y1+1,clip.x1,clip.y1,clip.x2,clip.y2,LV_COLOR_16_SWAP!=0};
     visual::rasterize(*frame,surface);
-  } else if(livePixels || (activeMode==7 && gif.data && !strcmp(gif.id,current.controls.asset))) {
-    const uint8_t* pixels = livePixels ? livePixels : gif.data+12+gifFrameNumber()*gif.width*gif.height*2;
-    const int scale = livePixels ? 100 : current.controls.gifScale;
+  } else if(raster || (activeMode==7 && gif.data && !strcmp(gif.id,current.controls.asset))) {
+    const uint8_t* pixels = raster ? raster : gif.data+12+gifFrameNumber()*gif.width*gif.height*2;
+    const int scale = raster ? 100 : current.controls.gifScale;
     if (mappedGifScale != scale) {
       mappedGifScale = scale;
       orbit_gif::mapAxis(gifAxis, visual::kSize, orbit_gif::sourceSize, mappedGifScale);
@@ -153,11 +158,20 @@ void render(lv_event_t* event) {
 void touch(lv_event_t* event) {
   auto code=lv_event_get_code(event);lv_indev_t* dev=lv_indev_get_act();if(!dev)return;
   lv_point_t point;lv_indev_get_point(dev,&point);
-  if(code==LV_EVENT_PRESSED && livePixels && !current.setup) ++liveTaps;
+  if(code==LV_EVENT_PRESSED)confirmingTouch=installing;
+  if(confirmingTouch) {
+    if(code==LV_EVENT_RELEASED && installing && point.x>95 && point.x<371 && point.y>140 && point.y<330)
+      standalone::approve();
+    return;
+  }
+  if(code==LV_EVENT_PRESSED && (livePixels || localPixels) && !current.setup) ++liveTaps;
   if(code==LV_EVENT_PRESSED){pressSince=millis();pressPoint=point;maxTravel=0;held=false;aligning=false;pressEntering=!current.setup;input.touching=!current.setup;}
   if(code==LV_EVENT_PRESSED||code==LV_EVENT_PRESSING) {
     input.touchX=point.x;input.touchY=point.y;
     maxTravel=fmaxf(maxTravel,hypotf(point.x-pressPoint.x,point.y-pressPoint.y));
+    if(!held && localPixels && !livePixels && !current.setup && maxTravel<20 && uint32_t(millis()-pressSince)>=3000){
+      held=true;input.touching=false;standalone::leave();
+    }
     if(showingCanvas && !held && maxTravel<20 && uint32_t(millis()-pressSince)>=900)aligning=true;
     if(!held&&maxTravel<20&&uint32_t(millis()-pressSince)>=(pressEntering?6000u:3000u)) {
       held=true;aligning=false;input.touching=false;usage_network_request_setup();
@@ -166,7 +180,7 @@ void touch(lv_event_t* event) {
   if(code==LV_EVENT_RELEASED||code==LV_EVENT_PRESS_LOST) {
     input.touching=false;
     const bool alignGesture=aligning;aligning=false;
-    if(code==LV_EVENT_PRESS_LOST||held||current.setup||livePixels)return;
+    if(code==LV_EVENT_PRESS_LOST||held||current.setup||livePixels||localPixels)return;
     uint32_t elapsed=millis()-pressSince;int dx=point.x-pressPoint.x,dy=point.y-pressPoint.y;
     const bool sideways=elapsed<1000&&abs(dx)>65&&abs(dx)>abs(dy)*1.3f;
     if(showingCanvas) {
@@ -358,14 +372,23 @@ void tick(lv_timer_t* timer) {
   if(std::abs(int(resumeHeading))<=1800){
     orientation.align(resumeHeading*.001745329252f);canvas_motion(orientation.reading());
   }
-  showingCanvas=!livePixels && canvas.assigned && (canvas.alignment.visible||(canvas.mode&&!current.controls.solo)) && !current.setup;
-  if((livePixels || canvas.assigned || (activeMode>=1 && activeMode<=6)) && uint32_t(now-lastMotionSample)>=20) {
+  char approval[7];
+  installing=!current.setup && standalone::prompt(approval);
+  uint8_t* fresh=nullptr;
+  const bool newLocal=standalone::take(fresh);
+  if(newLocal){heap_caps_free(localPixels);localPixels=fresh;}
+  if(localPixels && !standalone::playing()){heap_caps_free(localPixels);localPixels=nullptr;}
+  showingCanvas=!livePixels && !localPixels && !installing && canvas.assigned && (canvas.alignment.visible||(canvas.mode&&!current.controls.solo)) && !current.setup;
+  if((livePixels || localPixels || canvas.assigned || (activeMode>=1 && activeMode<=6)) && uint32_t(now-lastMotionSample)>=20) {
     sampleMotion(now);lastMotionSample=now;
   }
-  const int face=livePixels?11:showingCanvas?8:activeMode;
+  if(localPixels && !installing && !current.setup)
+    standalone::input(input.touchX,input.touchY,input.tiltX,input.tiltY,input.touching && !livePixels,liveTaps);
+  const int face=installing?13:livePixels?11:localPixels?12:showingCanvas?8:activeMode;
   show(setupLabel,current.setup);
+  show(installLabel,installing);
   for(int i=0;i<2;i++)for(auto object:{rings[i],names[i],values[i],resets[i]})show(object,!current.setup&&face==0);
-  show(modeTitle,!livePixels&&!showingCanvas&&!current.setup&&activeMode!=0&&uint32_t(now-modeSince)<1800);
+  show(modeTitle,!livePixels&&!localPixels&&!installing&&!showingCanvas&&!current.setup&&activeMode!=0&&uint32_t(now-modeSince)<1800);
   if(alignedHint && uint32_t(millis()-alignedAt)>=1400)alignedHint=false;
   show(canvasHint,showingCanvas && (aligning||alignedHint));
   if(showingCanvas && (aligning||alignedHint))setText(canvasHint,aligning?"Swipe to your right":"Aligned");
@@ -379,10 +402,16 @@ void tick(lv_timer_t* timer) {
   if(current.setup) {
     char message[250];snprintf(message,sizeof(message),"WI-FI SETUP\n\nJoin %s\n\nPassword\n%s\n\nOpen 192.168.4.1\n\nHold 3 seconds to return",current.setupName,current.setupPassword);
     setText(setupLabel,message);
+  } else if(installing) {
+    char message[160];
+    snprintf(message,sizeof(message),"INSTALL SKETCH?\n\n%s\n\nTap center if this matches\nOrbit on your computer.",approval);
+    setText(installLabel,message);
   } else if(livePixels) {
     orbit_sketch_input(int(input.touchX),int(input.touchY),input.touching,
                        int(input.tiltX*100),int(input.tiltY*100),liveTaps);
     redrawScene |= newVideo;
+  } else if(localPixels) {
+    redrawScene |= newLocal;
   } else if(showingCanvas) {
     const uint32_t since=millis()-canvas.sampledAt;
     const uint32_t phase=(canvas.phase+since%orbit_canvas::Period)%orbit_canvas::Period;
@@ -457,6 +486,8 @@ extern "C" void visual_app_init() {
 
   caption=text("Connecting...",386,&lv_font_montserrat_14,0x6e7b85);
   setupLabel=text("Starting...",100,&lv_font_montserrat_14,0xe8eef1);
+  installLabel=text("",164,&usage_font_18,0xe8eef1);
+  show(installLabel,false);
   modeTitle=text("USAGE",55,&lv_font_montserrat_14,0xa6abb7);
   canvasHint=text("",72,&usage_font_18,0xc6e5ff);
   show(setupLabel,false);show(modeTitle,false);show(canvasHint,false);

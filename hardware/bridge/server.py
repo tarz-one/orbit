@@ -208,12 +208,14 @@ def make_handler(args):
             self.end_headers()
             self.wfile.write(body)
 
-        def raw_reply(self, status, body, content_type, *, sketch=False, worker=False):
+        def raw_reply(self, status, body, content_type, *, sketch=False, worker=False, install=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
+            if install:
+                self.send_header("X-Orbit-Install", install)
             if sketch:
                 self.send_header("X-Orbit-Sketch", "1")
             if worker:
@@ -236,11 +238,12 @@ def make_handler(args):
                 return
             try:
                 frame = self.path == "/studio/sketch/frame"
+                install = self.path == "/studio/sketch/install"
                 is_upload = self.path == "/studio/import" or frame
                 length = int(self.headers.get("Content-Length", "0"))
                 expected = "application/octet-stream" if is_upload else "application/json"
                 if (
-                    not 0 < length <= (192*192*2 if frame else 64 * 1024 * 1024 if is_upload else 2048)
+                    not 0 < length <= (192*192*2 if frame else 64 * 1024 * 1024 if is_upload else 100000 if install else 2048)
                     or self.headers.get("Transfer-Encoding")
                     or self.headers.get_content_type() != expected
                 ):
@@ -259,6 +262,8 @@ def make_handler(args):
                 if self.path == "/studio/config":
                     editing_asset = value.pop("editingAsset", None)
                     result = studio.apply(value, destination, preview_source, editing_asset)
+                elif install:
+                    result = studio.install_sketch(value.get("source"), destination, preview_source)
                 elif self.path == "/studio/sketch/start":
                     result = studio.start_sketch(destination, preview_source)
                 elif frame or self.path == "/studio/sketch/stop":
@@ -447,12 +452,20 @@ def make_handler(args):
                     )
                     return
                 if self.path == "/sketch-worker.js":
-                    self.raw_reply(200, (ROOT / "sketch-worker.js").read_bytes(),
+                    self.raw_reply(200, (ROOT / "device-api.js").read_bytes() + b"\n" + (ROOT / "sketch-worker.js").read_bytes(),
                                    "application/javascript; charset=utf-8", worker=True)
                     return
                 if self.path == "/sketches":
                     html = page("sketches.html").replace("__ORBIT_STYLE__", style())
+                    catalog = ROOT / "gallery.json"
+                    if catalog.exists():
+                        entries = catalog.read_text(encoding="utf-8")
+                    else:
+                        sys.path.insert(0, str(ROOT.parent))
+                        from gallery_bundle import bundle
+                        entries = bundle()
                     html = html.replace("__SKETCH_JS__", (ROOT / "sketches.js").read_text())
+                    html = html.replace("__GALLERY__", entries)
                     self.raw_reply(200, html.encode(), "text/html; charset=utf-8")
                     return
                 if self.path in ("/modes", "/gifs"):
@@ -511,7 +524,7 @@ def make_handler(args):
                 payload = {"schema": 1, "providers": EMPTY_SLOTS, "controls": controls}
                 if identified:
                     shown = re.fullmatch(
-                        r"(11|10|[0-9]),([0-9]{1,10}),([a-f0-9]{32}|),([0-9]{1,10})",
+                        r"(1[0-3]|[0-9]),([0-9]{1,10}),([a-f0-9]{32}|),([0-9]{1,10})",
                         self.headers.get("X-Orbit-Presented", ""),
                     )
                     presented = None
@@ -581,6 +594,10 @@ def make_handler(args):
                             )
                         if presented:
                             panel["presented"] = presented
+                        standalone = self.headers.get("X-Orbit-Standalone", "")
+                        if (version >= 12 and route == "wifi" and
+                                re.fullmatch(r"idle|(?:confirm|testing|running|failed|expired|storage),[a-f0-9]{64}", standalone)):
+                            panel["standalone"] = standalone
                         studio.observe(
                             version,
                             revision,
@@ -589,6 +606,12 @@ def make_handler(args):
                             panel,
                             device[6:],
                         )
+                        if "standalone" in panel:
+                            offer = studio.sketch_offer(device[6:], standalone)
+                            if offer:
+                                digest, source = offer
+                                self.raw_reply(200, source, "application/octet-stream", install=digest)
+                                return
                         if (
                             version >= 10
                             and route == "wifi"

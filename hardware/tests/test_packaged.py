@@ -45,7 +45,7 @@ class PackagedTests(unittest.TestCase):
         subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
         if WINDOWS:
             self.assertEqual(hashlib.sha256(result.read_bytes()).hexdigest(),
-                             "ca37cf89869dc04ca94e904256a86b48f9fd3e80664a650e9d314925e46de58c")
+                             "4755998f208eb08991dc67af2127dbb412d8a35ec24ae972ebdde2ebdc3a1cd1")
         else:
             self.assertEqual(result.read_bytes(), (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
 
@@ -81,11 +81,17 @@ class PackagedTests(unittest.TestCase):
         for route in ("/modes", "/gifs", "/canvas", "/sketches", "/setup"):
             page = get(route)
             self.assertIn(b'aria-label="Dark mode"', page)
-            for marker in (b"__CHROME__", b"__SKETCH_JS__", b"__PLANET__"):
+            for marker in (b"__CHROME__", b"__SKETCH_JS__", b"__PLANET__", b"__GALLERY__"):
                 self.assertNotIn(marker, page)
+        editor = get("/sketches")
+        self.assertIn(b"Install on display", editor)
+        self.assertIn(b"Tidepool", editor)
+        self.assertIn(b"Focus timer", editor)
         with urlopen(base + "/sketch-worker.js", timeout=5) as worker:
             self.assertIn("connect-src 'none'", worker.headers["Content-Security-Policy"])
-            self.assertIn(b"OffscreenCanvas", worker.read())
+            engine = worker.read()
+            self.assertIn(b"OffscreenCanvas", engine)
+            self.assertIn(b"function orbitDevice(", engine)
         self.assertEqual(json.loads(get("/studio/sketch/read", {"check": True}))["data"], {})
         example = {"value": 72, "label": "REMAINING"}
         get("/studio/sketch/data", {"data": example})

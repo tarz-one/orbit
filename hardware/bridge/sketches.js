@@ -1,48 +1,111 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const starters = {
-  swarm: `// Drag the light. Tap to release a wave.
-const {time, x, y, pressed, tap, tiltX, tiltY} = input;
-if (tap) state.start = time;
-const wave = Math.exp(-3 * (time - (state.start ?? -10)));
-ctx.globalCompositeOperation = "lighter";
-for (let i = 0; i < 138; i++) {
-  const a = i * 2.4 + time * .46;
-  const r = Math.sqrt(i / 138) * (pressed ? 48 : 79)
-    + wave * 60 + 9 * Math.sin(4 * a - time * 3);
-  const u = (pressed ? x : 96 + tiltX * 42) + r * Math.cos(a);
-  const v = (pressed ? y : 96 + tiltY * 42) + r * Math.sin(a);
-  ctx.fillStyle = "hsl(" + (190 + i * .74) + ",95%,65%)";
-  for (const size of [5, 1.6]) {
-    ctx.globalAlpha = size > 2 ? .09 : .96;
-    ctx.beginPath();
-    ctx.arc(u, v, size, 0, 2 * Math.PI);
-    ctx.fill();
-  }
-}`,
-  meter: `// Connect your own tracker with Local data.
-// Post {data: {value: 72, label: "REMAINING"}} from a script.
-const {tap, data, time} = input;
-if (tap) state.demo = ((state.demo ?? 62) + 10) % 101;
-const value = Math.max(0, Math.min(100,
-  Number(data.value ?? state.demo ?? 62)));
-for (let i = 0; i < 100; i++) {
-  const a = i * .062832 - Math.PI / 2;
-  ctx.strokeStyle = i < value
-    ? "hsl(" + (169 + i) + ",90%,68%)" : "#202738";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  for (const r of [69, i % 10 ? 78 : 84])
-    ctx.lineTo(96 + r * Math.cos(a), 96 + r * Math.sin(a));
-  ctx.stroke();
+const catalog=JSON.parse($("catalog").textContent);
+const starters=new Map(catalog.map(item=>[item.id,item]));
+for(const item of catalog) {
+  const option=new Option(item.title,item.id);
+  $("examples").insertBefore(option,$("examples").lastElementChild);
+  const button=document.createElement("button"),preview=new Image();
+  const label=document.createElement("strong"),hintText=document.createElement("span");
+  const type=document.createElement("small");
+  preview.src="data:image/png;base64,"+item.preview;preview.alt="";
+  label.textContent=item.title;
+  type.textContent=item.standalone?"Offline":"Stream";
+  hintText.textContent=item.author==="Orbit" ? item.hint : item.hint+" · "+item.author;
+  button.append(preview,label,type,hintText);
+  button.onclick=()=>{$("examples").value=item.id;$("library").close();choose();};
+  $("shelf").append(button);
 }
-ctx.fillStyle = "white";
-ctx.textAlign = "center";
-ctx.font = "bold 35px sans-serif";
-ctx.fillText(Math.round(value) + "%", 96, 100);
-ctx.font = "10px monospace";
-ctx.fillStyle = "#9eb2db";
-ctx.fillText(String(data.label ?? "DEMO").slice(0, 16), 96, 122);`,
+$("examples").value="swarm";
+$("collection").onclick=()=>$("library").showModal();
+$("close-library").onclick=()=>$("library").close();
+$("copy-gallery").onclick=async()=>{
+  const url="https://github.com/tarz-one/orbit/tree/main/gallery";
+  try {await navigator.clipboard.writeText(url);$("copy-gallery").textContent="Link copied";}
+  catch {$("share-text").textContent=url;}
+};
+let checker, checkTimer, eligible=false, pending=null, submitting=false;
+function cancelCheck() {
+  if(checker) checker.terminate();
+  checker=null; clearTimeout(checkTimer);eligible=false;
+  $("capability").textContent="";
+}
+function checkOffline() {
+  cancelCheck();
+  const source=$("editor").value;
+  if($("data").checked || starters.get($("examples").value)?.standalone===false) {
+    $("capability").textContent="Local data needs Stream sketch.";
+    return;
+  }
+  if(new TextEncoder().encode(source).length>16350) {
+    $("capability").textContent="Over 16 KB · Stream only";
+    return;
+  }
+  const test=new Worker("/sketch-worker.js");
+  checker=test;
+  function done(ok,error) {
+    if(test!==checker)return;
+    cancelCheck();eligible=ok;
+    $("capability").textContent=ok ? "Offline compatible" : "Stream only · "+String(error||"Sketch check failed").slice(0,130);
+    update();
+  }
+  $("capability").textContent="Checking display support…";
+  test.onmessage=({data})=>done(data?.ok===true,data?.error);
+  test.onerror=()=>done(false);
+  checkTimer=setTimeout(()=>done(false,"Sketch took too long"),1800);
+  test.postMessage({source,check:true});
+}
+function installState() {
+  const rows=status?.deliveries?.filter(r=>r.id)||[];
+  const offline=rows.some(r=>r.sync==="offline");
+  const anyOld=rows.some(r=>!r.device || r.device.version<12 || !r.device.standalone);
+  const anyBusy=rows.some(r=>["queued","confirm","testing"].includes(r.install?.phase));
+  $("install").disabled=!!(session || submitting || offline || anyOld || anyBusy || !eligible || !worker || !frames || paused ||
+      !rows.length || $("data").checked || status.live || status.video.active);
+  $("install").title="Save the running sketch to the selected display. Confirm by tapping its screen.";
+  if(session || !rows.length){$("install-status").textContent="";return;}
+  if(pending && (pending.target!==status.target || Date.now()>pending.until))pending=null;
+  let message="",error=false;
+  const latest=rows.filter(r=>!pending || pending.id===r.install?.id);
+  const n=latest.filter(r=>r.install?.phase==="running").length;
+  if(offline) {
+    message="Waiting for a direct Wi-Fi connection to the selected displays.";
+  } else if(pending && n===pending.count) {
+    message="Installed on "+n+" display"+(n===1?"":"s")+". You can close Orbit.";
+    pending=null;
+  } else if(latest.some(r=>["expired","failed","storage"].includes(r.install?.phase))) {
+    const partial=n ? n+" of "+rows.length+" installed. " : "";
+    const phase=latest.find(r=>["expired","failed","storage"].includes(r.install?.phase)).install.phase;
+    message=partial+({expired:"Approval expired. Install again to retry.",failed:"The display stopped the sketch. Check its code or stream it.",storage:"The display could not save this sketch. Check free space."})[phase];
+    error=true;
+  } else if(anyBusy || pending) {
+    const id=pending?.id || latest.find(r=>r.install?.id && r.install.phase!=="running")?.install.id;
+    if(latest.some(r=>r.install?.phase==="testing") && !latest.some(r=>r.install?.phase==="confirm")) {
+      message="Testing the sketch on the display…";
+    } else if(id) {
+      message="Match "+id.slice(0,6)+" on "+(rows.length===1?"the display":"each display")+", then tap the center to save. This replaces the installed sketch.";
+      if(rows.length>1)message+=" "+n+" of "+rows.length+" installed.";
+    }
+  } else if(anyOld) message="Update to firmware 12 in Displays to install.";
+  else if(status.live || status.video.active)message="Stop Live or streaming to install.";
+  else if(n)message="Standalone sketch on "+n+" display"+(n===1?"":"s")+". Hold the glass for 3 seconds to exit.";
+  const match=/^Match ([a-f0-9]{6})(.*)$/.exec(message);
+  if(match) {
+    const code=document.createElement("b");code.textContent=match[1];
+    $("install-status").replaceChildren("Match ",code,match[2]);
+  } else $("install-status").textContent=message;
+  $("install-status").dataset.error=error;
+}
+$("install").onclick=async()=>{
+  if($("install").disabled)return;
+  const selection=scope();
+  submitting=true;update();
+  try {
+    const result=await post("sketch/install",{...selection,source:$("editor").value});
+    pending={...result,target:selection.destination,until:Date.now()+68000};
+    await refresh();
+  } catch(e){hint(e.message,true);}
+  finally {submitting=false;update();}
 };
 const ctx = $("art").getContext("2d"), tiny = document.createElement("canvas");
 tiny.width = tiny.height = 192;
@@ -68,7 +131,8 @@ async function post(route, body, token = "") {
 function update() {
   $("stream").textContent = session ? "Stop stream" : "Stream sketch";
   $("stream").disabled = !session && !(frames && worker && !paused && status?.targets.length);
-  $("target").disabled = !!session;
+  $("target").disabled = !!session || submitting;
+  installState();
   $("pause").disabled = !worker;
   $("pause").textContent = paused ? "Resume" : "Pause";
 }
@@ -76,9 +140,11 @@ function stopStream() {
   if (session) post("sketch/stop", {}, session).catch(() => {});
   session = ""; remote = taps = null;
   $("connection").textContent = "Local preview";
+  $("install-status").textContent="";
   update();
 }
 function unload() {
+  cancelCheck();
   if (worker) worker.terminate();
   worker = null; frames = 0; paused = false;
   clearTimeout(timeout); clearTimeout(next);
@@ -135,7 +201,7 @@ function run() {
       if (!(data instanceof ArrayBuffer) || data.byteLength!==384*384*4)
         return fail(String(data?.error || "Invalid sketch frame").slice(0,260));
       ctx.putImageData(new ImageData(new Uint8ClampedArray(data),384,384),0,0);
-      if (!frames++) {hint("Running locally. Edit the code and choose Run to restart."); update();}
+      if (!frames++) {checkOffline();hint("Running locally. Edit the code and choose Run to restart."); update();}
       const now=performance.now();
       if (session && !sending && now-lastSent>=98) {lastSent=now;sendFrame(session);}
       next=setTimeout(tick, Math.max(1,33-(now-last)));
@@ -168,9 +234,12 @@ function load(name,code) {
 function choose() {
   if ($("examples").selectedIndex === -1) return;
   const example=$("examples").value;
-  load($("examples").selectedOptions[0].textContent, starters[example] ?? restore() ?? "");
+  load($("examples").selectedOptions[0].textContent, starters.get(example)?.source ?? restore() ?? "");
   $("save-state").textContent=example==="draft" ? "Saved locally" : "Starter sketch";
-  if (example!=="draft") run();
+  if (example!=="draft") {
+    $("gesture").textContent=starters.get(example).hint;
+    run();
+  }
 }
 $("examples").lastElementChild.hidden = restore()===null;
 $("examples").onchange=choose;
@@ -217,11 +286,12 @@ async function refresh() {
     $("target").replaceChildren(...status.targets.map(row=>new Option(row.name,row.id)));
     $("target").value=status.target;
     $("target").hidden=!status.targets.length;
-    $("connection").textContent=status.targets.length ? "Local preview" : "Connect a display to stream";
+    $("connection").textContent=status.targets.length ? "Local preview" : "Connect a display to install or stream";
+    if(!status.targets.length)$("install-status").textContent="";
     update();
   } catch(e){hint(e.message,true);}
 }
-$("data").onchange=()=>{feed={};refresh();};
+$("data").onchange=()=>{feed={};if(worker && frames)checkOffline();update();refresh();};
 $("target").onchange=async()=>{
   try {await post("target",{...scope(),target:$("target").value}); $("target").blur(); await refresh();}
   catch(e){hint(e.message,true);}

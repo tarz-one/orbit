@@ -18,7 +18,7 @@ BRIDGE = APP / "bridge"
 NOTICES = APP / "Licenses"
 PY = "3.13.17"
 WEB = "1.0.4370.26"
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 
 
 def download(url, digest):
@@ -47,6 +47,7 @@ def package():
             (BRIDGE / src.name).write_text(text, encoding="utf-8")
         elif src.suffix in (".py", ".css", ".webp", ".png", ".ttf", ".txt"):
             shutil.copy2(src, BRIDGE)
+    subprocess.run([sys.executable, "-B", "gallery_bundle.py", BRIDGE / "gallery.json"], check=True)
     shutil.copy2("../LICENSE", APP)
     for src in Path("mac/notices").glob("*.txt"):
         if src.name != "Third-party.txt":
@@ -54,8 +55,8 @@ def package():
     shutil.copy2("windows/README.md", APP)
     # Pin the exact firmware shipped in the Mac app and copy only named files.
     board = download(
-        "https://github.com/tarz-one/orbit/releases/download/v0.12.0/Orbit-Firmware-11-build-resources.tar.gz",
-        "6e4a23fd3fdd858e1c9ed1f2f01ee7b006b6b2539f3e4c2fcd3a2c6916cf007e")
+        "https://github.com/tarz-one/orbit/releases/download/v0.13.0/Orbit-Firmware-12-build-resources.tar.gz",
+        "6a4c758656dfb36016b279ebb75584fc6f3d8f2cca71d07c25e25f0a2926d35a")
     with tarfile.open(board, "r:gz") as z:
         (BRIDGE / "firmware").mkdir()
         for name in ("bridge/LVGL-LICENCE.txt", "Licenses/esptool-5.0.2.tar.gz",

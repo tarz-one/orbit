@@ -8,6 +8,7 @@ import tempfile
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+from prepare_js import prepare_js
 from board_changes import DRIVERS, CHANGES
 
 ROOT = Path(__file__).resolve().parent
@@ -39,6 +40,7 @@ def prepare():
     for source in (ROOT / "Orbit_Display").iterdir():
         if source.suffix in {".h", ".ino", ".cpp", ".c"}:
             shutil.copyfile(source, sketch / source.name)
+    prepare_js(BUILD, sketch / "src/qjs")
     with archive() as z:
         for name in DRIVERS:
             lines = z.read(ARDUINO + "examples/07_LVGL_Test/" + name).decode().splitlines()

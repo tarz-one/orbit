@@ -249,6 +249,7 @@ const receiptLabels = {
   syncing: "Waiting for display",
   device_changed: "Changed on display",
   canvas: "Showing shared canvas",
+  standalone: "Sketch on display",
   setup: "Wi-Fi setup",
   partial: "Waiting for displays",
   live: "On display",
@@ -279,7 +280,7 @@ function destinations() {
         row.config.mode === "gif"
           ? data.assets.find((asset) => asset.id === row.config.asset)?.name
           : names[ids.indexOf(row.config.mode)];
-      return [row.name, look, row.sync === "live" ? "" : receiptLabel(row)]
+      return [row.name, row.sync==="standalone" ? "" : look, row.sync === "live" ? "" : receiptLabel(row)]
         .filter(Boolean)
         .join(" · ");
     })

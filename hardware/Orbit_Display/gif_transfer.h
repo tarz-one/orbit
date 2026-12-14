@@ -8,3 +8,6 @@ struct GifLoad {
 };
 bool loadOrbitGif(const OrbitControls& clip, const String& address, const String& key,
                   bool networkAllowed, OrbitGif& result, GifLoad& receipt, void (*progress)(int));
+
+// Mount on the networking task only. Never format a non-blank partition.
+bool orbitStorageReady();

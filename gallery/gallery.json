@@ -1,0 +1,8 @@
+[
+  {"id":"swarm","file":"fireflies","title":"Fireflies","hint":"Drag to gather the swarm. Tap to scatter it.","author":"Orbit","standalone":true},
+  {"id":"timer","file":"focus-timer","title":"Focus timer","hint":"Tap the dial to start or pause a 25-minute session.","author":"Orbit","standalone":true},
+  {"id":"tide","file":"tidepool","title":"Tidepool","hint":"Drag the center. Tap to reverse the current.","author":"Orbit","standalone":true},
+  {"id":"loom","file":"loom","title":"Loom","hint":"Tilt to bend the threads. Tap to change the dye.","author":"Orbit","standalone":true},
+  {"id":"flight","file":"night-flight","title":"Night flight","hint":"Steer by tilting. Tap to jump to light speed.","author":"Orbit","standalone":true},
+  {"id":"meter","file":"usage-meter","title":"Usage meter","hint":"Tap to change the demo or connect local data.","author":"Orbit","standalone":false}
+]

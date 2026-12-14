@@ -9,6 +9,13 @@ self.onmessage = ({data}) => {
   try {
     if (typeof data.source === "string") {
       draw = new Function("ctx", "input", "state", '"use strict";\n' + data.source);
+      if(data.check) {
+        const simulate=orbitDevice(()=>{},draw);
+        simulate(0,0,96,96,false,false,0,0);
+        simulate(1/20,1/20,42,100,true,true,.6,-.25);
+        simulate(2/20,1/20,72,118,false,false,-.6,.25);
+        self.postMessage({ok:true});
+      }
       return;
     }
     ctx.save();

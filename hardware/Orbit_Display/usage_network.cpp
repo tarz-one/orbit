@@ -1,6 +1,8 @@
 #include "usage_network.h"
 #include "gif_scaling.h"
 #include "gif_transfer.h"
+#include "standalone.h"
+#include "sketch_runtime.h"
 #include "lcd_bsp.h"
 #include "canvas_link.h"
 #include "peer_delivery.h"
@@ -322,7 +324,11 @@ void pollUsage() {
   http.addHeader("Authorization","Bearer "+(viaPeer?peer_delivery_token():pairingKey));
   String identifier=WiFi.macAddress();identifier.replace(":","");identifier.toLowerCase();
   http.addHeader("X-Round-Device","round-"+identifier);
-  http.addHeader("X-Orbit-Firmware","11");
+  http.addHeader("X-Orbit-Firmware","12");
+  if(!viaPeer){
+    char status[86];standalone::report(status);
+    http.addHeader("X-Orbit-Standalone",status);
+  }
   if (!viaPeer) http.addHeader("X-Orbit-Stream", "rgb565le-192");
   char displayed[96];usage_network_presentation(displayed);
   http.addHeader("X-Orbit-Presented",displayed);
@@ -364,8 +370,8 @@ void pollUsage() {
   char asset[33];portENTER_CRITICAL(&ackMux);memcpy(asset,appliedAsset,sizeof(asset));portEXIT_CRITICAL(&ackMux);
   http.addHeader("X-Orbit-Asset",asset);
   if(gifLoadHeader[0]) http.addHeader("X-Orbit-GIF-Load",gifLoadHeader);
-  const char* extraHeaders[]={"X-Orbit-Sketch"};
-  http.collectHeaders(extraHeaders,1);
+  const char* extraHeaders[]={"X-Orbit-Sketch","X-Orbit-Install"};
+  http.collectHeaders(extraHeaders,2);
   if (!viaPeer && sketchStream) {
     portENTER_CRITICAL(&ackMux);
     const Gesture g=gesture;
@@ -377,6 +383,17 @@ void pollUsage() {
   int code=http.GET();
   sketchStream = false;
   streaming = false;
+  if(!viaPeer && code==200 && http.hasHeader("X-Orbit-Install")) {
+    const String id=http.header("X-Orbit-Install");
+    const int size=http.getSize();
+    if(size>0 && size<=int(sketches::maxSource) && id.length()==64 && !setupActive) {
+      auto* buffer=static_cast<char*>(heap_caps_malloc(size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+      if(buffer && http.getStream().readBytes(buffer,size)==size)
+        standalone::offer(id.c_str(),buffer,size,state.controls.revision);
+      else heap_caps_free(buffer);
+    }
+    http.end();return;
+  }
   // A control response is JSON and at most 4 KiB. A direct, authenticated
   // stream response always contains exactly one frame, with no flash writes.
   if (!viaPeer && code == 200 && http.getSize() == int(orbitStreamBytes)) {
@@ -474,10 +491,12 @@ void usage_network_begin() {
   });
   WiFi.persistent(false);WiFi.mode(WIFI_STA);
   if(hasConfig) connectWifi(); else if(!canvas_view().assigned) startSetup();
+  standalone::begin(state.controls.revision);
   if(hasConfig||canvas_view().assigned)fetchGif(false);
   canvas_start();
 }
 void usage_network_loop() {
+  standalone::tick(state.controls.revision);
   uint32_t now=millis();
   if(runHomeTrial())return;
   if(canvas_take_enrollment()&&setupActive&&!hasConfig) stopSetup();

@@ -23,34 +23,68 @@ __ORBIT_STYLE__
 .lab details p{margin:7px 0;overflow-wrap:anywhere}
 .lab .action{margin:12px 0}
 .lab .action>button:first-of-type{margin-left:auto}
-.lab-top select{max-width:210px}
+.lab-top select{max-width:160px}
+#collection{display:flex;align-items:center;gap:6px}
+#library{color:var(--ink);background:var(--paper);width:min(880px,94vw);max-height:93vh;padding:26px 30px;border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 75px #0004}
+#library::backdrop{background:#060a16a6;backdrop-filter:blur(7px)}
+#library h2{font-size:30px}
+#library .readout{border-bottom:1px solid var(--line);padding-bottom:16px}
+#library .readout span{color:var(--muted);font:12px var(--mono)}
+#shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px;padding:14px 0}
+#shelf button{border-radius:18px;text-align:left;display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;padding:10px 12px 13px;background:transparent;border:1px solid transparent}
+#shelf button:hover,#shelf button:focus-visible{background:var(--field);border-color:var(--line)}
+#shelf img{grid-column:1/-1;width:clamp(94px,17vh,152px);aspect-ratio:1;border-radius:50%;margin:0 auto 12px;box-shadow:0 1px 0 2px #64728f,0 9px 14px #0d1c3c38}
+#shelf strong{font:650 18px var(--face);letter-spacing:-.04em}
+#shelf small{font:11px var(--mono);color:var(--blue)}
+#shelf span{grid-column:1/-1;font-weight:400;color:var(--muted);min-height:36px;line-height:1.4}
+#library footer{border-top:1px solid var(--line);padding-top:15px}
+#install-status:not(:empty){font-size:14px;font-weight:550;color:var(--blue);margin:-10px 0 19px;white-space:pre-line;padding:10px 16px;border-left:3px solid currentColor;background:var(--pad)}
+#install-status b{font:700 16px var(--mono);letter-spacing:.1em}
+#library footer{display:flex;align-items:center;gap:16px;justify-content:space-between}
+#copy-gallery{white-space:nowrap;flex-shrink:0}
+#install-status[data-error=true]{color:var(--warning)}
+#capability{font:12px var(--mono);color:var(--blue)}
+#connection{margin-top:18px}
+#library .close{font:22px/1 system-ui;width:38px;height:38px;padding:0}
+@media(max-width:940px){.lab-top .tools{gap:6px}.lab-top button{padding-inline:10px}.lab-top select{max-width:134px}.lab-top{gap:10px}}
+@media(max-width:670px){#shelf{grid-template-columns:1fr 1fr}#library{padding:16px}#shelf button{display:flex;flex-direction:column;align-items:flex-start}.lab-top .tools{flex-wrap:wrap}}
 #code-title{margin:5px 0 0}
 @media(max-width:840px){.lab{grid-template-columns:1fr}.rim{width:min(62vw,340px)}.lab-top{gap:14px}.lab-top .tools{gap:7px}}
 </style><body>__CHROME__
 <main>
   <div class="lab-top">
-    <div class="tools"><select id="examples" aria-label="Starter sketch"><option value="swarm">Fireflies</option><option value="meter">Usage meter</option><option value="draft" hidden>My draft</option></select>
+    <div class="tools"><button id="collection" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="4" cy="4" r="2.6"/><circle cx="12" cy="4" r="2.6"/><circle cx="4" cy="12" r="2.6"/><circle cx="12" cy="12" r="2.6"/></svg>Gallery</button>
+    <select id="examples" aria-label="Starter sketch"><option value="draft" hidden>My draft</option></select>
     <button id="open">Import .js</button><input type="file" accept=".js,.txt" id="source" hidden></div>
-    <div class="tools"><select id="target" aria-label="Sketch destination" hidden></select><button id="stream" disabled>Stream sketch</button></div>
+    <div class="tools"><select id="target" aria-label="Sketch destination" hidden></select><button id="stream" disabled>Stream sketch</button><button id="install" class="primary" disabled>Install on display</button></div>
   </div>
+  <p id="install-status" role="status"></p>
   <div class="lab">
     <section class="lab-face" aria-label="Interactive sketch preview">
       <div class="rim"><canvas aria-label="Tap or drag to interact with the sketch" width="384" height="384" id="art"></canvas></div>
       <p id="gesture">Drag to gather the swarm. Tap to scatter it.</p>
       <div class="tools"><button id="tap">Tap center</button><button id="pause">Pause</button></div>
       <p id="connection" role="status">Local preview</p>
+      <span id="capability"></span>
+
     </section>
     <section>
       <div class="readout"><span class="eyebrow">JAVASCRIPT / 192 × 192</span><span class="note" id="save-state">Starter sketch</span></div>
       <h2 id="code-title">Fireflies</h2>
       <textarea id="editor" aria-label="Sketch code" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
       <div id="hint" role="status" class="note">Only run sketches you trust. Imported code waits for Run.</div>
-      <div class="tools action"><label class="note"><input type="checkbox" id="data"> Local data</label><button id="copy">Copy code</button><button class="primary" id="run">Run sketch</button></div>
+      <div class="tools action"><label class="note"><input type="checkbox" id="data"> Local data</label><button id="copy">Copy code</button><button id="run">Run sketch</button></div>
       <details><summary>How to build a sketch</summary>
         <p>Orbit runs your JavaScript once per frame. Draw with <code>ctx</code>, a Canvas 2D context. The circle is 192 pixels across and centered at (96, 96). Use <code>state</code> to remember values between frames.</p>
         <p><code>input</code> includes time and dt in seconds, x and y in pixels, pressed, tap, tiltX and tiltY. Local data passes JSON into <code>input.data</code> when enabled.</p>
-        <p>Copy your code into a .js file to share it. One draft is saved on this computer. Your computer must stay connected while streaming. Firmware 11 adds touch and tilt from the first display in the group.</p>
+        <p>Copy your code into a .js file to share it. One draft is saved on this computer. <b>Install on display</b> saves one sketch on each selected board with firmware 12. Tap the center only if its code matches. Rebooting starts the sketch again from the beginning. Hold for three seconds or send a mode to return to the previous workspace. Only install code you trust.</p>
+        <p>Offline sketches support circles, lines, rectangles, basic text and hex or HSL colors. Keep scripts under 16 KB. Stream for browser effects and local data. Your computer must stay connected while streaming. Firmware 11 adds touch and tilt from the first display in the group.</p>
       </details>
     </section>
   </div>
-</main><script>__SKETCH_JS__</script></body></html>
+</main>
+<dialog id="library" aria-labelledby="gallery-name">
+  <div class="readout"><h2 id="gallery-name">Sketch gallery</h2><button id="close-library" class="close" aria-label="Close gallery">×</button></div>
+  <div id="shelf"></div>
+  <footer class="note"><span id="share-text">Open a sketch to remix it. Contribute your own on GitHub.</span><button id="copy-gallery">Copy gallery link</button></footer>
+</dialog><script type="application/json" id="catalog">__GALLERY__</script><script>__SKETCH_JS__</script></body></html>

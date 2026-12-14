@@ -17,4 +17,4 @@ with tempfile.TemporaryDirectory(prefix="Orbit preview ") as temp:
                    check=True, timeout=180)
     subprocess.run([app / "Orbit Studio.exe", "--smoke"], cwd=temp,
                    env=env, check=True, timeout=60)
-    print("Installed Windows shell rendered the six modes, five workspace tabs and the Fireflies sketch.")
+    print("Installed Windows shell rendered the six modes, five workspace tabs and an offline-compatible Fireflies sketch in the gallery.")

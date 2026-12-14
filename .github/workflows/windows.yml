@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'hardware/windows/**'
+      - 'gallery/**'
+      - 'hardware/prepare_js.py'
+      - 'hardware/gallery_bundle.py'
       - 'hardware/bridge/**'
       - 'hardware/mac/PreviewEngine.cpp'
       - 'hardware/Orbit_Display/**'
@@ -13,6 +16,15 @@ on:
 permissions:
   contents: read
 jobs:
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Exercise the on-board interpreter, install, restart and recovery
+        run: bash hardware/tests/standalone.sh
   codecs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -37,7 +49,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
   preview:
-    needs: codecs
+    needs: [codecs, standalone]
     runs-on: windows-2022
     timeout-minutes: 20
     defaults:

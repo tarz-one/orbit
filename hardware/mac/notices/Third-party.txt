@@ -3,6 +3,11 @@ Orbit Studio · third-party components
 Orbit's Mac app, display firmware and build instructions
 https://github.com/tarz-one/orbit
 
+Standalone sketches use QuickJS-NG 0.14.0 under the MIT license.
+See QuickJS-NG.txt. The build adapts four integer declarations for Xtensa
+and excludes host modules and atomics. Source and changes are available at
+https://github.com/quickjs-ng/quickjs/tree/v0.14.0 and hardware/prepare_js.py.
+
 The display firmware uses Arduino-ESP32 3.3.0 (LGPL 2.1), LVGL (MIT),
 Montserrat (SIL OFL), the Waveshare ESP32-S3-Touch-AMOLED-1.43 V3 example
 drivers and the SH8601 driver (Apache 2.0, Copyright 2023 Espressif Systems

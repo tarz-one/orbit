@@ -212,6 +212,79 @@ class OrbitTests(unittest.TestCase):
         self.assertFalse(allowed("/studio/status", "Bearer " + token))
         self.assertFalse(allowed("/firmware/status", "Bearer " + token))
 
+    def test_standalone_install_handshake(self):
+        args = SimpleNamespace(lan_ip="192.168.1.5", support=self.base, port=18766)
+        with patch.object(server, "Studio", return_value=self.app):
+            handler = server.make_handler(args)
+        key = (self.base / "pairing-key").read_text()
+        mac = PANELS[0]
+
+        def poll(target=mac, version=12, state="idle", token=key):
+            raw = (
+                f"GET /device HTTP/1.0\r\nHost: {args.lan_ip}:{args.port}\r\n"
+                f"Authorization: Bearer {token}\r\nX-Round-Device: round-{target}\r\n"
+                f"X-Orbit-Firmware: {version}\r\nX-Orbit-Standalone: {state}\r\n\r\n"
+            )
+            result = io.BytesIO()
+            socket = SimpleNamespace(makefile=lambda *_: io.BytesIO(raw.encode()), sendall=result.write)
+            handler(socket, ("192.168.1.20", 8000), None)
+            return result.getvalue().split(b"\r\n\r\n", 1)
+
+        source = 'ctx.fillStyle="#fcbe24";ctx.fillRect(0,0,192,192)'
+        poll(version=11)
+        with self.assertRaises(ValueError):
+            self.app.install_sketch(source, mac, mac)
+        poll()
+        poll(PANELS[1])
+        reply = self.app.install_sketch(source, mac, mac)
+        self.assertEqual(reply["count"], 1)
+        self.assertIn(b"403", poll(token="invalid")[0])
+        self.assertNotIn(b"X-Orbit-Install", poll(PANELS[1])[0])
+        self.assertNotIn(b"X-Orbit-Install", poll(version=11)[0])
+        headers, data = poll()
+        digest = hashlib.sha256(data).hexdigest()
+        self.assertEqual(reply["id"], digest)
+        self.assertIn(b"X-Orbit-Install: " + digest.encode(), headers)
+        self.assertTrue(data.decode().endswith(source))
+        self.assertEqual(poll()[1], data)
+        for phase in ["confirm", "testing", "running"]:
+            header, data = poll(state=phase + "," + digest)
+            self.assertNotIn(b"X-Orbit-Install", header)
+            self.assertEqual(json.loads(data)["controls"]["mode"], "nucleus")
+            self.assertEqual(self.app.status()["deliveries"][0]["install"]["phase"], phase)
+        self.assertNotIn(source, (self.base / "studio.json").read_text())
+        self.assertFalse(self.app.installs)
+
+    def test_standalone_group_preflight_and_expiry(self):
+        app = self.app
+        for mac in PANELS:
+            app.observe(12, 1, "", panel={"connection":"wifi", "standalone":"idle"}, mac=mac)
+        target = self.group()
+        app.select(target)
+        origin = app.status()["previewSource"]
+        source = "ctx.fillRect(1,1,40,40)"
+        for bad in ("", "x"*16384, "x\0", None):
+            with self.assertRaises(ValueError):
+                app.install_sketch(bad, target, origin)
+        with self.assertRaises(ValueError):
+            app.install_sketch(source, PANELS[0], origin)
+        app.reports[PANELS[3]]["connection"] = "peer"
+        with self.assertRaises(ValueError):
+            app.install_sketch(source, target, origin)
+        self.assertFalse(app.installs)
+        app.reports[PANELS[3]]["connection"] = "wifi"
+        result = app.install_sketch(source, target, origin)
+        self.assertEqual(result["count"], 6)
+        with self.assertRaises(ValueError):
+            app.install_sketch(source, target, origin)
+        for mac in PANELS:
+            self.assertEqual(app.sketch_offer(mac, "idle")[0], result["id"])
+            app.installs[mac]["expires"] -= 21
+            self.assertIsNone(app.sketch_offer(mac, "idle"))
+        app.install_sketch(source, target, origin)
+        app.send(target, origin)
+        self.assertFalse(app.installs)
+
     def test_authenticated_video_over_the_device_protocol(self):
         # Exercise the same HTTP parser and app routes as a real panel, with no listener.
         args = SimpleNamespace(lan_ip="192.168.1.5", support=self.base, port=18766)
