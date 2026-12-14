@@ -27,6 +27,9 @@ LIMITS = {
     "ballSize": (0.7, 1.6),
     "gravity": (0.25, 2),
     "bounce": (0, 0.98),
+    "detail": (0, 1),
+    "form": (0, 1),
+    "motion": (0, 1),
 }
 DEFAULTS = dict(
     mode="nucleus",
@@ -38,6 +41,9 @@ DEFAULTS = dict(
     ballSize=1.0,
     gravity=1.0,
     bounce=0.78,
+    detail=0.5,
+    form=0.5,
+    motion=0.5,
     accent=0,
     asset="",
     gifScale=100,
@@ -848,7 +854,7 @@ class Studio:
         with self.preview_lock:
             if hasattr(self, "_thumbnails"):
                 return self._thumbnails
-            values = (ctypes.c_float * 6)(*[DEFAULTS[key] for key in LIMITS])
+            values = (ctypes.c_float * len(LIMITS))(*[DEFAULTS[key] for key in LIMITS])
             out = (ctypes.c_ubyte * 16386)()
             samples = []
             for mode in range(6):
@@ -900,7 +906,7 @@ class Studio:
             self.preview_time = now
             pulse = config["pulse"] != self.preview_pulse
             self.preview_pulse = config["pulse"]
-            values = (ctypes.c_float * 6)(*[config[key] for key in LIMITS])
+            values = (ctypes.c_float * len(LIMITS))(*[config[key] for key in LIMITS])
             out = (ctypes.c_ubyte * 16386)()
             size = self.lib.orbit_preview_frame(
                 self.preview,
@@ -922,6 +928,22 @@ class Studio:
             if size < 2:
                 raise ValueError("The preview could not render this frame")
             return bytes(out[:size])
+
+    def start_sketch(self, destination, preview_source):
+        with self.lock:
+            self._check_target(destination, preview_source)
+            targets = self._target_ids()
+            if not targets or not destination:
+                raise ValueError("Connect a display over Wi-Fi first.")
+            if self.live or self.firmware["state"] == "working":
+                raise ValueError("Turn off Live and finish any USB update first.")
+            for mac in targets:
+                report = self.reports.get(mac, {})
+                if (report.get("version", 0) < 10 or report.get("connection") != "wifi"
+                        or time.time() - report.get("at", 0) > 5):
+                    raise ValueError("Choose a connected display on direct Wi-Fi with firmware 10 or later.")
+            return {"session": self.video.open_sketch(targets),
+                    "interactive": self.reports[targets[0]]["version"] >= 11}
 
     def stream(self, body, destination, preview_source):
         if body.get("enabled") is False:

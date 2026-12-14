@@ -30,6 +30,7 @@ struct Input {
 struct Settings {
   float speed=1, scale=1, intensity=1, ballSize=1, gravity=1, bounce=.78f;
   uint32_t accent=0;
+  float detail=.5f,form=.5f,motion=.5f;
 };
 // Simulation and drawing are independent of LVGL, so later character and clock
 // modes can share the same input/controller without changing the display driver.

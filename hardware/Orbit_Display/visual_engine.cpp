@@ -16,12 +16,12 @@ uint32_t mix(uint32_t a, uint32_t b, float t) {
 }
 struct Ink { uint32_t main, second, light; };
 const Ink inks[6][3] = {
- {{0xff4028,0xffa22c,0xffe4b6},{0x6465ff,0xf84acb,0xe3d8ff},{0x13d7d2,0x2589ff,0xc8fff4}},
- {{0x43cdd5,0xb778ff,0xe8f6ff},{0xee7c45,0xe93885,0xffd8b3},{0x92e7c1,0x1e9bdb,0xeaffed}},
- {{0xd7b46e,0x967bd9,0xfff1cc},{0x38c7e6,0x356be9,0xd4faff},{0xf37d9b,0x984dca,0xffdee7}},
- {{0x36c3c3,0x8684ff,0xd8fff4},{0xff8b37,0xf03944,0xffe5ae},{0x825aee,0xdf5daf,0xf7e2ff}},
- {{0x37c897,0x45a8de,0xc6ffe3},{0xeaa045,0xdf4b59,0xffedc3},{0x9e6bed,0x5abbdd,0xf5ddff}},
- {{0xeda342,0xe85330,0xffe4af},{0x5aa8f2,0xa97cef,0xe4f5ff},{0x44d6a3,0x309bc1,0xd8fff0}}
+ {{0xff3824,0xff9424,0xffedb0},{0x6465ff,0xf84acb,0xe3d8ff},{0x13d7d2,0x2589ff,0xc8fff4}},
+ {{0x00e9ff,0xa436ff,0xffc7fd},{0xee7c45,0xe93885,0xffd8b3},{0x92e7c1,0x1e9bdb,0xeaffed}},
+ {{0xffb842,0xf54c91,0xfff1b7},{0x38c7e6,0x356be9,0xd4faff},{0xf37d9b,0x984dca,0xffdee7}},
+ {{0x20ffe6,0x4c56ff,0xdeffff},{0xff8b37,0xf03944,0xffe5ae},{0x825aee,0xdf5daf,0xf7e2ff}},
+ {{0x48ffab,0x0076ff,0xf9ff9b},{0xeaa045,0xdf4b59,0xffedc3},{0x9e6bed,0x5abbdd,0xf5ddff}},
+ {{0xfd569c,0x47cfff,0xffedf9},{0x5aa8f2,0xa97cef,0xe4f5ff},{0x44d6a3,0x309bc1,0xd8fff0}}
 };
 struct Painter {
   Frame& f;
@@ -70,6 +70,7 @@ void Engine::configure(const Settings& settings) {
   next.speed=clamp(next.speed,.25f,2);next.scale=clamp(next.scale,.6f,1.2f);
   next.intensity=clamp(next.intensity,.25f,1.5f);next.ballSize=clamp(next.ballSize,.7f,1.6f);
   next.gravity=clamp(next.gravity,.25f,2);next.bounce=clamp(next.bounce,0,.98f);
+  next.detail=clamp(next.detail,0,1);next.form=clamp(next.form,0,1);next.motion=clamp(next.motion,0,1);
   const bool resize=fabsf(next.ballSize-settings_.ballSize)>.001f;
   settings_=next;if(resize) resetParticles();
 }
@@ -89,7 +90,7 @@ void Engine::pulse(float x,float y) {
     float dx=p.x-(pulseX_-233), dy=p.y-(pulseY_-233);
     float distance=sqrtf(dx*dx+dy*dy);
     if(distance<.01f) {dx=1;dy=0;distance=1;}
-    float kick=260+420*expf(-distance/125);
+    float kick=(.4f+1.2f*settings_.detail)*(260+420*expf(-distance/125));
     p.vx+=kick*dx/distance; p.vy+=kick*dy/distance;
   }
 }
@@ -123,6 +124,9 @@ void Engine::step(float seconds,const Input& input) {
   for(int step=0;step<steps;step++) {
     for(auto& p:particles_) {
       float ax=tiltX_*1300*settings_.gravity, ay=tiltY_*1300*settings_.gravity;
+      // A controllable vortex keeps the glass beads moving even on a flat table.
+      float swirl=settings_.form*settings_.form*8;
+      ax-=swirl*p.y; ay+=swirl*p.x;
       if(input.touching) {
         float dx=p.x-(touchX_-233), dy=p.y-(touchY_-233);
         float distance=sqrtf(dx*dx+dy*dy);
@@ -184,157 +188,183 @@ void Engine::render(Frame& frame) const {
   Point center={233+tiltX_*14,233+tiltY_*14};
   const float touchX=(touchX_-233)/233, touchY=(touchY_-233)/233;
   const float touch=touchStrength_, pulseAge=(1-e)/.65f;
+  const float detail=settings_.detail, form=settings_.form, motion=settings_.motion;
+  // Halos use the same bounded, squared radial falloff on the panel and on desktop.
+  auto halo=[&](Point p,int core,int radius,uint32_t color,int alpha){
+    d.add(Halo,p,{float(core),0},radius,color,alpha);
+  };
+  auto spark=[&](Point p,float radius,uint32_t c,int a){
+    halo(p,0,int(radius*3+3),c,a/2);d.disc(p,radius,c,a);
+  };
   if(mode_==Nucleus) {
-    for(int layer=7;layer>0;layer--) d.disc(center,12+layer*5+e*12,ink.main,7+layer);
-    for(int band=0;band<3;band++) {
-      Point prev={0,0};
-      for(int i=0;i<=72;i++) {
-        float a=t*(.27f+band*.08f)+tau*i/72;
-        float r=94+band*31+12*sinf(3*a+t*.6f)+e*28;
-        float x=r*cosf(a), y=r*sinf(a)*(.5f+.15f*band+touch*touchY*.25f);
-        float rot=band*1.04f+t*.08f+touch*touchX*(band+1)*.6f+e*.3f*(band-1);
-        Point p={center.x+x*cosf(rot)-y*sinf(rot),center.y+x*sinf(rot)+y*cosf(rot)};
-        int opa=int(80+105*(.5f+.5f*sinf(a)));
-        if(i) d.line(prev,p,mix(ink.main,ink.second,float(band)/3),1,opa);
-        if(i%6==0) d.glow(p,1.7f+(i%3),ink.second,opa+50);
-        prev=p;
+    // An eclipse with a banked, differentially rotating belt, behind and in front.
+    float tilt=.38f+.2f*sinf(t*.31f)+touch*touchX*.88f+tiltX_*.24f;
+    float cs=cosf(tilt),sn=sinf(tilt),hole=38+form*57+e*13;
+    int lanes=6+int(detail*8);
+    for(int i=0;i<80;i++){
+      float a=i*2.39996f+t*.019f;
+      Point p=polar(center.x,center.y,97+(i*71)%131,a);
+      d.disc(p,i%17?1:2,ink.light,int(65+56*sinf(i*7+t*1.8f)));
+    }
+    halo(center,0,178,ink.main,83);
+    for(int pass=0;pass<2;pass++) {
+      if(pass){
+        halo(center,int(hole)-2,int(hole)+47,ink.second,190);
+        d.disc(center,hole+4,ink.light);
+        d.disc(center,hole+1,ink.main);
+        d.disc(center,hole-2,0x08030e);
+        halo(center,0,int(hole),ink.second,24);
+      }
+      for(int j=lanes-1;j>=0;j--) {
+        float u=float(j)/(lanes-1),r=hole+10+(194-hole)*u;
+        float spin=t*(1.4f-.92f*u)*(.36f+1.4f*motion)+u*3.6f;
+        Point prev{};
+        for(int i=0;i<=27;i++){
+          float a=pi*(pass+i/27.f),s=sinf(a),x=r*cosf(a);
+          float y=r*s*(.16f+motion*.18f+touch*touchY*.17f);
+          if(!pass)y-=s*hole*.98f*(1-u);
+          y+=s*(7*sinf(3*a+spin+u*5)+e*32);
+          Point p={center.x+cs*x+sn*y,center.y+cs*y-sn*x};
+          float heat=.5f+.5f*cosf(a*3+spin*2+j*.24f);
+          float edge=powf(heat,4);
+          uint32_t color=mix(ink.main,ink.second,heat);
+          if(i) d.line(prev,p,mix(color,ink.light,edge*.88f),j%4?3:6,int(45+182*heat));
+          if(i==1+int(fmodf(spin*11+9*j,25.f))) spark(p,1.4f+2.4f*heat,ink.light,240);
+          prev=p;
+        }
       }
     }
-    d.glow(center,8+2*sinf(t*1.4f)+e*10,ink.light);
-    if(e>.01f) {
-      float radius=18+pulseAge*145;
-      d.ring(center,radius,ink.light,int(230*e*e),0,1,56);
-      for(int i=0;i<14;i++) {
-        float a=tau*i/14+t*.12f;
-        d.line(polar(center.x,center.y,radius*.72f,a),polar(center.x,center.y,radius,a),ink.second,2,int(210*e*e));
-      }
-    }
+    if(e>.01f) d.ring(center,hole+pulseAge*130,ink.light,int(245*e),0,1,58);
   } else if(mode_==Liquid) {
-    for(int layer=0;layer<10;layer++) {
-      Point prev={0,0};
-      for(int i=0;i<=64;i++) {
-        float a=tau*i/64, base=43+layer*14;
-        float wave=11*sinf(3*a+t*.58f+layer*.24f)+8*sinf(5*a-t*.37f+layer*.1f);
-        float ripple=0;
-        if(e>.001f) {
-          float px=center.x+base*cosf(a),py=center.y+base*sinf(a);
-          float distance=hypotf(px-pulseX_,py-pulseY_);
-          ripple=e*30*sinf(distance*.085f-pulseAge*15)*expf(-fabsf(distance-pulseAge*175)/95);
+    // Fold a continuous field of filaments into a rippling, off-centre funnel.
+    int layers=11+int(8*detail);
+    int lobes=2+int(4*form);
+    halo(center,0,178,ink.second,56);
+    for(int j=0;j<layers;j++){
+      float u=j/float(layers-1), phase=t*.68f-u*(2+motion*5);
+      Point prev{};
+      for(int i=0;i<=48;i++){
+        float a=tau*i/48, wave=sinf(lobes*a+phase);
+        float rad=23+u*166+(10+15*u)*wave+8*sinf(2*a-t*.9f+u*3);
+        float angle=a+.42f*sinf(phase+a)+u*.7f;
+        Point p=polar(center.x+36*cosf(phase)*(1-u),center.y+24*sinf(phase)*(1-u),rad,angle);
+        if(e>.01f || touch>.01f){
+          float dx=p.x-(touch>.1f?touchX_:pulseX_),dy=p.y-(touch>.1f?touchY_:pulseY_);
+          float length=hypotf(dx,dy), k=touch*.84f*expf(-length/100);
+          float ripple=e*.33f*sinf(length*.068f-pulseAge*12)*expf(-fabsf(length-pulseAge*125)/85);
+          p.x+=dx*ripple-dy*k;p.y+=dy*ripple+dx*k;
         }
-        float r=base+wave+ripple;
-        Point p={center.x+r*cosf(a)+12*sinf(t*.31f+layer*.35f),center.y+r*sinf(a)*.88f};
-        if(touch>.005f) {
-          float dx=p.x-touchX_,dy=p.y-touchY_,localDistance=hypotf(dx,dy);
-          float swirl=touch*.8f*expf(-localDistance/130)*sinf(t*2.5f-localDistance*.018f);
-          p={touchX_+dx*cosf(swirl)-dy*sinf(swirl),touchY_+dx*sinf(swirl)+dy*cosf(swirl)};
-        }
-        float lit=.5f+.5f*sinf(a*2-t*.35f+layer*.28f);
-        uint32_t color=mix(ink.main,ink.second,lit);
-        if(i) d.line(prev,p,mix(color,ink.light,lit*.45f),lit>.75f?2:1,int(85+150*lit));
+        float hue=.5f+.5f*cosf(a+phase+2*u);
+        float shine=.5f+.5f*sinf(lobes*a+phase+u*2.9f);
+        float light=shine*shine*shine;
+        auto c=mix(mix(ink.main,ink.second,hue),ink.light,light*.83f);
+        if(i)d.line(prev,p,c,2+int(5*shine),int(76+170*shine));
         prev=p;
       }
-    }
-    if(e>.01f) for(int i=0;i<2;i++) {
-      float r=pulseAge*185-i*24;
-      if(r>2) d.ring({pulseX_,pulseY_},r,ink.light,int(130*e*e),0,1,48);
     }
   } else if(mode_==Sigil) {
-    d.ring(center,178,ink.main,90); d.ring(center,170,ink.main,45);
-    d.ring(center,63+4*sinf(t*.5f),ink.second,170);
-    for(int i=0;i<48;i++) {
-      float a=tau*i/48+t*.035f+sigilAngle_*.3f;
-      d.line(polar(center.x,center.y,183,a),polar(center.x,center.y,i%4==0?193:188,a),ink.light,1,i%4==0?190:75);
+    // Two interlocking rosettes with a dial of individually illuminated ticks.
+    int petals=5+int(detail*7);
+    float turn=sigilAngle_+t*.11f;
+    halo(center,0,166,ink.second,53);
+    d.ring(center,196,ink.main,145,0,1,80);
+    d.ring(center,188,ink.light,100,0,1,80);
+    for(int i=0;i<72;i++){
+      float a=tau*i/72-turn*.25f;
+      d.line(polar(center.x,center.y,200,a),polar(center.x,center.y,i%6?205:214,a),ink.light,i%6?1:3,i%6?112:225);
     }
-    for(int layer=0;layer<3;layer++) {
-      int n=layer==1?5:3; float r=146-layer*29+e*30;
-      float rot=t*(layer%2?-.11f:.075f)+layer*.6f+sigilAngle_*(layer%2?-1:1);
-      for(int i=0;i<n;i++) {
-        Point a=polar(center.x,center.y,r,rot+tau*i/n);
-        Point b=polar(center.x,center.y,r,rot+tau*(i+(layer==1?2:1))/n);
-        d.line(a,b,layer==1?ink.second:ink.main,1,210); d.glow(a,2,ink.light,220);
+    for(int layer=0;layer<2;layer++){
+      float rot=layer?turn:pi/petals-turn*(.2f+motion*.7f);
+      for(int i=0;i<petals;i++) {
+        float a=rot+tau*i/petals;
+        float reach=(layer?131:163)+10*sinf(t+layer*pi)+e*16;
+        Point prev{};
+        for(int k=0;k<=24;k++) {
+          float f=tau*k/24, u=.5f-.5f*cosf(f);
+          float theta=a+(.45f+form*1.25f)*pi/petals*sinf(f)+motion*.22f*sinf(2*f+t*.47f);
+          Point p=polar(center.x,center.y,26+reach*u,theta);
+          auto base=layer?ink.main:ink.second;
+          if(k)d.line(prev,p,mix(base,ink.light,u*u*.93f),layer?3:2,int(138+110*u));
+          if(k==12)spark(p,3,ink.light,230);
+          prev=p;
+        }
       }
     }
-    d.glow(center,3+e*6,ink.light);
-    if(e>.01f) for(int i=0;i<8;i++) {
-      float a=tau*i/8+sigilAngle_;
-      d.line(polar(center.x,center.y,36+e*28,a),polar(center.x,center.y,150+e*30,a),ink.light,2,int(150*e*e));
-    }
+    d.disc(center,26,0x100b1b);d.ring(center,25,ink.main,230,0,1,40);
+    spark(center,6+e*8,ink.light,255);
   } else if(mode_==Entity) {
-    float gazeWeight=fmaxf(touch,e);
-    float lookX=touch>e?touchX_:pulseX_,lookY=touch>e?touchY_:pulseY_;
-    float gazeX=(tiltX_*22+9*sinf(t*.33f))*(1-gazeWeight)+(lookX-233)*.20f*gazeWeight;
-    float gazeY=(tiltY_*22+5*cosf(t*.27f))*(1-gazeWeight)+(lookY-233)*.16f*gazeWeight;
-    Point iris={233+gazeX,233+gazeY};
-    float phase=fmodf(t,6.7f), blink=1;
-    if(phase<.24f) blink=fabsf(phase-.12f)/.12f;
-    if(e>.01f && pulseAge<.22f) blink=fabsf(pulseAge-.11f)/.11f;
-    blink=fmaxf(.025f,blink);
-    for(int i=0;i<112;i++) {
-      float a=tau*i/112+t*.025f;
-      float outer=102+8*sinf(a*7+t*.3f)+e*18;
-      float inner=38+3*sinf(a*5+t)-e*22;
-      Point p={iris.x+inner*cosf(a),iris.y+inner*sinf(a)*blink};
-      Point q={iris.x+outer*cosf(a),iris.y+outer*sinf(a)*blink};
-      d.line(p,q,mix(ink.main,ink.second,.5f+.5f*sinf(i*1.8f)),i%3?1:2,130+i%100);
+    float focus=fmaxf(touch,e),x=touch>e?touchX_:pulseX_,y=touch>e?touchY_:pulseY_;
+    float gaze=(.55f+motion)*.24f;
+    Point iris={center.x+(x-233)*gaze*focus+14*sinf(t*.47f)*(1-focus),
+                center.y+(y-233)*gaze*focus+8*sinf(t*.65f)*(1-focus)};
+    float phase=fmodf(t+1.8f,5.6f);
+    float blink=phase<.28f?fabsf(phase-.14f)/.14f:1;
+    if(e>.001f && pulseAge<.24f)blink=fabsf(pulseAge-.12f)/.12f;
+    blink=fmaxf(.035f,blink);
+    iris.y=233+(iris.y-233)*blink;
+    float pupil=34+48*form+6*sinf(t*1.35f)-e*18;
+    int fibres=128+int(112*detail);
+    for(int i=0;i<fibres;i++){
+      float a=tau*i/fibres+t*.043f, u=.5f+.5f*sinf(i*137.5f);
+      float w=.5f+.5f*cosf(a*7+t+sin(i*2.f));
+      float radius=151+13*sinf(a*5+t*.5f)+10*u;
+      auto at=[&](float r,float twist){return Point{iris.x+r*cosf(a+twist),iris.y+blink*r*sinf(a+twist)};};
+      auto c=mix(ink.main,ink.second,w);
+      Point mid=at(94+26*u,.11f*sinf(t*.67f+3*a));
+      d.line(at(pupil,0),mid,c,4,int(128+120*u));
+      d.line(mid,at(radius,0),mix(c,0x080838,.37f),3,int(60+180*u));
+      d.line(at(pupil-3,0),at(pupil+11+u*34,.022f),mix(c,ink.light,u),2,int(135+110*w));
+      if(i%4==0)d.disc(at(radius+6,0),2,ink.main,175);
     }
-    d.ring(iris,107+e*18,ink.main,int(130+e*110),0,blink);
-    // The pupil is opaque black: the AMOLED's unlit pixels do the work.
-    if(blink>.5f) {
-      d.disc(iris,35-e*22,0x000000);
-      d.glow({iris.x-24,iris.y-31*blink},4,ink.light,200);
-      d.disc({iris.x+18,iris.y+27*blink},2,ink.light,100);
-    }
-    for(int side=-1;side<=1;side+=2) {
-      Point prev={0,0};
-      for(int i=0;i<=40;i++) {
-        float x=-175+i*8.75f;
-        Point p={233+x,233+side*78*sinf(pi*i/40)*blink};
-        if(i) d.line(prev,p,ink.second,1,95); prev=p;
-      }
+    d.ring(iris,pupil,ink.light,205,0,blink,56);
+    if(blink>.45f){
+      Point light={iris.x-pupil*.50f,iris.y-pupil*.55f*blink};
+      spark(light,10*blink,ink.light,245);d.disc({light.x+19,light.y-8},4,0xffffff);
     }
   } else if(mode_==Organism) {
-    for(int arm=0;arm<9;arm++) {
-      float base=tau*arm/9+t*.025f; Point prev=center;
-      for(int i=1;i<=16;i++) {
-        float r=i*10.4f*(1+e*.12f), a=base+.16f*sinf(i*.36f-t*.55f)+e*.22f*sinf(i*.3f);
-        Point p=polar(center.x,center.y,r,a);
-        float bend=touch*.22f*(i/16.f)*(i/16.f);
-        p.x+=(touchX_-p.x)*bend;p.y+=(touchY_-p.y)*bend;
-        d.line(prev,p,mix(mix(ink.main,ink.second,float(i)/18),ink.light,e*.35f),i<6?2:1,240-i*6);
-        if(i%2==0) for(int side=-1;side<=1;side+=2) {
-          Point q=polar(p.x,p.y,(15+i*.9f)*(1+e*.8f),a+side*(.7f+.2f*sinf(t*.4f+i)+e*.4f));
-          d.line(p,q,ink.second,1,140); d.glow(q,1.7f,ink.main,180);
-        }
-        if(i==16) d.glow(p,2.5f+e*5,ink.light,220);
-        prev=p;
-      }
+    // Phyllotaxis: seeds follow the golden angle and open into a breathing flower.
+    int seeds=96+int(144*detail);
+    float breathe=.5f+.5f*sinf(t*(.8f+motion));
+    halo(center,0,158,ink.main,65);
+    for(int i=seeds-1;i>=0;i--) {
+      float u=sqrtf((i+.5f)/seeds), a=i*2.399963f+t*.14f;
+      float wave=sinf(a*5-u*5+t), r=u*(174+17*wave+e*29+11*breathe);
+      float bend=motion*.64f*sinf(u*6-t*.86f)+e*.38f;
+      Point p=polar(center.x,center.y,r,a+bend);
+      float pull=touch*u*u*.44f;
+      p.x+=(touchX_-p.x)*pull;p.y+=(touchY_-p.y)*pull;
+      float l=6+u*(13+18*form)+7*breathe;
+      Point q=polar(p.x,p.y,l,a+bend+2.43f+.45f*wave);
+      float light=.5f+.5f*cosf(a*3+u*4-t*.8f);
+      uint32_t c=mix(ink.main,ink.second,.5f+.5f*sinf(a+u*5-t*.65f));
+      float radius=(2.4f+4.6f*light+2*form)*(.58f+u*.64f);
+      d.line(q,p,c,int(radius+1),80+int(100*light));
+      halo(p,0,int(radius*2.3f),c,145);
+      d.disc(p,radius,mix(c,ink.light,light*.75f),224);
+      d.disc({p.x-1,p.y-2},radius*.38f,ink.light,235);
     }
-    d.glow(center,7+2*sinf(t*1.3f)+e*8,ink.light);
+    spark(center,5+e*7,ink.light,230);
   } else {
-    const float glow = (settings_.intensity - .25f) / 1.25f;
-    // Put all halos behind the balls, including their neighbours in a pile.
-    if (glow > 0) {
-      for (int i = 0; i < kGravityBalls; ++i) {
-        const auto& ball = particles_[i];
-        const float spread = 2 + glow * (7 + .45f * ball.radius);
-        const uint32_t color = mix(ink.main, ink.second, float(i % 11) / 10);
-        d.add(Halo, {233 + ball.x, 233 + ball.y}, {floorf(ball.radius), 0},
-              int(lroundf(ball.radius + spread)), color, int(lroundf(210 * glow)));
-      }
-    }
-    if(e>.01f) {
-      d.ring({pulseX_,pulseY_},8+pulseAge*245,ink.light,int(200*e*e),0,1,64);
-    }
-    if(touch>.05f) d.ring({touchX_,touchY_},28+4*sinf(t*6),ink.second,int(95*touch),0,1,32);
+    // Draw the trails behind the complete pile, then shade each glass marble.
     for(int i=0;i<kGravityBalls;i++) {
-      const auto& p=particles_[i]; Point a={233+p.x,233+p.y};
-      Point b={a.x-p.vx*.035f,a.y-p.vy*.035f};
-      uint32_t c=mix(ink.main,ink.second,float(i%11)/10);
-      if(p.vx*p.vx+p.vy*p.vy>70*70) d.line(b,a,c,3,60);
-      d.disc(a,p.radius,mix(c,0x000000,.35f));
-      d.disc({a.x-p.radius*.16f,a.y-p.radius*.20f},p.radius*.79f,c,235);
-      d.disc({a.x-p.radius*.29f,a.y-p.radius*.32f},p.radius*.40f,mix(c,ink.light,.55f),190);
-      d.disc({a.x-p.radius*.34f,a.y-p.radius*.38f},p.radius*.14f,ink.light,245);
+      const auto& p=particles_[i];Point a={233+p.x,233+p.y};
+      uint32_t c=mix(ink.main,ink.second,float(i%7)/6);
+      for(int j=5;j>=1;j--){
+        float lag=motion*j*.043f;
+        if(lag>0 && p.vx*p.vx+p.vy*p.vy>2800)
+          d.disc({a.x-p.vx*lag,a.y-p.vy*lag},p.radius*(1-j*.12f),c,68-10*j);
+      }
+      halo(a,int(p.radius),int(p.radius*(1.1f+settings_.intensity)),c,int(123*settings_.intensity));
+    }
+    if(e>.01f)d.ring({pulseX_,pulseY_},8+pulseAge*245,ink.light,int(215*e),0,1,56);
+    for(int i=0;i<kGravityBalls;i++){
+      const auto& p=particles_[i];Point a={233+p.x,233+p.y};float r=p.radius;
+      auto c=mix(ink.main,ink.second,float(i%7)/6);
+      d.disc(a,r,mix(c,ink.light,.38f));
+      d.disc(a,r-1,mix(c,0x04081f,.65f));
+      halo({a.x+r*.18f,a.y+r*.18f},0,int(r*.8f),c,240);
+      d.disc({a.x-r*.34f,a.y-r*.41f},r*.24f,ink.light,240);
+      d.disc({a.x+r*.21f,a.y+r*.69f},r*.12f,ink.light,205);
     }
   }
   for(size_t i=0;i<frame.count;i++) {

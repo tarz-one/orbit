@@ -21,7 +21,9 @@
 
 namespace {
 QueueHandle_t updates,gifUpdates,streamFrames;
-bool streaming=false;
+bool streaming=false, sketchStream=false;
+struct Gesture { int x,y,down,tiltX,tiltY; uint16_t taps; };
+Gesture gesture{};
 std::atomic<uint32_t> appliedRevision{0};
 std::atomic<uint32_t> shownAlert{0};
 uint32_t finishedAlert = 0;
@@ -121,7 +123,7 @@ bool runHomeTrial(){
   }
   return true;
 }
-const char setupPage[] PROGMEM=R"HTML(<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round Wi-Fi setup</title><style>body{background:#111b24;color:#e8eef1;font:16px/1.5 system-ui;max-width:500px;margin:32px auto;padding:20px}h1{font:30px Georgia}label{display:block;margin:18px 0}input{box-sizing:border-box;width:100%;padding:12px;margin-top:5px;background:#000;color:white;border:1px solid #697783;border-radius:8px;font:inherit}button{padding:12px 24px;background:#62acff;border:0;border-radius:24px;font:inherit}p{color:#acbac5}</style><h1>Connect your display</h1><p>Use the same 2.4 GHz Wi-Fi as your Mac. In Orbit on your Mac, open Display and get a six-digit pairing code. It lasts five minutes.</p><form action="/save" method="post"><label>Wi-Fi name<input name="ssid" maxlength="32" required autocomplete="off"></label><label>Wi-Fi password<input name="password" type="password" maxlength="63" autocomplete="off"></label><label>Mac address<input name="bridge" placeholder="http://192.168.1.100:18766" maxlength="64" required autocomplete="off"></label><label>Pairing code<input name="code" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" minlength="6" maxlength="7" placeholder="123 456" required autocomplete="one-time-code"></label><button>Connect</button></form><p>Saved on this display. Hold for six seconds to enter setup, or three seconds to leave.</p></html>)HTML";
+const char setupPage[] PROGMEM=R"HTML(<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Round Wi-Fi setup</title><style>body{background:#111b24;color:#e8eef1;font:16px/1.5 system-ui;max-width:500px;margin:32px auto;padding:20px}h1{font:30px Georgia}label{display:block;margin:18px 0}input{box-sizing:border-box;width:100%;padding:12px;margin-top:5px;background:#000;color:white;border:1px solid #697783;border-radius:8px;font:inherit}button{padding:12px 24px;background:#62acff;border:0;border-radius:24px;font:inherit}p{color:#acbac5}</style><h1>Connect your display</h1><p>Use the same 2.4 GHz Wi-Fi as your Mac. In Orbit on your Mac, open Display and get a six-digit pairing code. It lasts five minutes.</p><form action="/save" method="post"><label>Wi-Fi name<input name="ssid" maxlength="32" required autocomplete="off"></label><label>Wi-Fi password<input name="password" type="password" maxlength="63" autocomplete="off"></label><label>Host address<input name="bridge" placeholder="http://192.168.1.100:18766" maxlength="64" required autocomplete="off"></label><label>Pairing code<input name="code" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" minlength="6" maxlength="7" placeholder="123 456" required autocomplete="one-time-code"></label><button>Connect</button></form><p>Saved on this display. Hold for six seconds to enter setup, or three seconds to leave.</p></html>)HTML";
 
 void connectWifi() {
   if(!hasConfig) return;
@@ -176,6 +178,9 @@ bool decodeControls(cJSON* root,OrbitControls& next) {
     ||!readFloat(root,"speed",.25f,2,next.speed)||!readFloat(root,"scale",.6f,1.2f,next.scale)
     ||!readFloat(root,"intensity",.25f,1.5f,next.intensity)||!readFloat(root,"ballSize",.7f,1.6f,next.ballSize)
     ||!readFloat(root,"gravity",.25f,2,next.gravity)||!readFloat(root,"bounce",0,.98f,next.bounce))return false;
+  if ((cJSON_GetObjectItemCaseSensitive(root,"detail") && !readFloat(root,"detail",0,1,next.detail))
+    || (cJSON_GetObjectItemCaseSensitive(root,"form") && !readFloat(root,"form",0,1,next.form))
+    || (cJSON_GetObjectItemCaseSensitive(root,"motion") && !readFloat(root,"motion",0,1,next.motion))) return false;
   next.mode=mode;next.palette=palette;next.revision=revision;next.pulse=pulse;next.accent=accent;next.paused=cJSON_IsTrue(paused);
   next.solo=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"solo"));
   // Older saved configurations and Mac apps use the original full-size face.
@@ -263,7 +268,7 @@ bool pairDisplay() {
   NetworkClient client;
   HTTPClient http;
   http.setConnectTimeout(1500);http.setTimeout(3000);http.useHTTP10(true);
-  if(!http.begin(client,bridgeAddress+"/pair")) {publish("Check Mac address · hold to set up");return false;}
+  if(!http.begin(client,bridgeAddress+"/pair")) {publish("Check host address · hold to set up");return false;}
   http.addHeader("Content-Type","application/json");
   int code=http.POST("{\"code\":\""+pendingCode+"\"}");
   String key;
@@ -284,7 +289,7 @@ bool pairDisplay() {
   if(code==403) {
     pendingCode="";hasConfig=false;startSetup();
     publish("Get a new code in Orbit · hold for setup");
-  } else publish("Waiting for Orbit · check Mac and Wi-Fi");
+  } else publish("Waiting for Orbit · check host and Wi-Fi");
   return false;
 }
 void gifProgress(int percent) {
@@ -313,11 +318,11 @@ void pollUsage() {
   HTTPClient http;
   http.setConnectTimeout(1500);http.setTimeout(1500);http.useHTTP10(true);
   const bool viaPeer=peer_delivery_connected();
-  if(!http.begin(client,(viaPeer?peer_delivery_address():bridgeAddress)+"/device")) {publish("Check Mac address · hold to set up");return;}
+  if(!http.begin(client,(viaPeer?peer_delivery_address():bridgeAddress)+"/device")) {publish("Check host address · hold to set up");return;}
   http.addHeader("Authorization","Bearer "+(viaPeer?peer_delivery_token():pairingKey));
   String identifier=WiFi.macAddress();identifier.replace(":","");identifier.toLowerCase();
   http.addHeader("X-Round-Device","round-"+identifier);
-  http.addHeader("X-Orbit-Firmware","10");
+  http.addHeader("X-Orbit-Firmware","11");
   if (!viaPeer) http.addHeader("X-Orbit-Stream", "rgb565le-192");
   char displayed[96];usage_network_presentation(displayed);
   http.addHeader("X-Orbit-Presented",displayed);
@@ -359,7 +364,18 @@ void pollUsage() {
   char asset[33];portENTER_CRITICAL(&ackMux);memcpy(asset,appliedAsset,sizeof(asset));portEXIT_CRITICAL(&ackMux);
   http.addHeader("X-Orbit-Asset",asset);
   if(gifLoadHeader[0]) http.addHeader("X-Orbit-GIF-Load",gifLoadHeader);
+  const char* extraHeaders[]={"X-Orbit-Sketch"};
+  http.collectHeaders(extraHeaders,1);
+  if (!viaPeer && sketchStream) {
+    portENTER_CRITICAL(&ackMux);
+    const Gesture g=gesture;
+    portEXIT_CRITICAL(&ackMux);
+    char coords[48];
+    snprintf(coords,sizeof(coords),"%d,%d,%d,%d,%d,%u",g.x,g.y,g.down,g.tiltX,g.tiltY,unsigned(g.taps));
+    http.addHeader("X-Orbit-Input",coords);
+  }
   int code=http.GET();
+  sketchStream = false;
   streaming = false;
   // A control response is JSON and at most 4 KiB. A direct, authenticated
   // stream response always contains exactly one frame, with no flash writes.
@@ -368,7 +384,7 @@ void pollUsage() {
     if (buffer) {
       const size_t got = http.getStream().readBytes(buffer, orbitStreamBytes);
       if (got == orbitStreamBytes && xQueueSend(streamFrames, &buffer, 0) == pdTRUE)
-        streaming = true;
+        { streaming = true; sketchStream = http.header("X-Orbit-Sketch")=="1"; }
       else heap_caps_free(buffer);
     }
     http.end();
@@ -379,7 +395,7 @@ void pollUsage() {
     publish(ok?"Wi-Fi connected":"Waiting for Orbit");
     if(ok)fetchGif();
   } else {
-    http.end();publish(code==403?"Pair again in Orbit · hold to set up":"Mac offline · last scene");
+    http.end();publish(code==403?"Pair again in Orbit · hold to set up":"Computer offline · last scene");
   }
 }
 }
@@ -446,7 +462,7 @@ void usage_network_begin() {
     String ssid=setupServer.arg("ssid"),password=setupServer.arg("password"),bridge=setupServer.arg("bridge"),code=setupServer.arg("code");
     bridge.trim();while(bridge.endsWith("/"))bridge.remove(bridge.length()-1);code.trim();code.replace(" ","");
     if(ssid.length()<1||ssid.length()>32||password.length()>63||(password.length()>0&&password.length()<8)||!validBridge(bridge)||!validCode(code)) {
-      setupServer.send(400,"text/plain","Check Wi-Fi name/password, local Mac address (http://address:port), and the six-digit pairing code from Orbit.");return;
+      setupServer.send(400,"text/plain","Check Wi-Fi name/password, local Host address (http://address:port), and the six-digit pairing code from Orbit.");return;
     }
     wifiName=ssid;wifiPassword=password;bridgeAddress=bridge;pairingKey="";pendingCode=code;
     preferences.putString("ssid",wifiName);preferences.putString("password",wifiPassword);
@@ -486,4 +502,11 @@ void usage_network_loop() {
   if(setupActive&&hasConfig&&uint32_t(millis()-setupSince)>600000) {
     stopSetup();publish("Wi-Fi unavailable · hold to set up");
   }
+}
+
+
+void orbit_sketch_input(int x,int y,bool down,int tiltX,int tiltY,uint16_t taps) {
+  portENTER_CRITICAL(&ackMux);
+  gesture={x,y,int(down),tiltX,tiltY,taps};
+  portEXIT_CRITICAL(&ackMux);
 }

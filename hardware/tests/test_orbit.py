@@ -219,12 +219,12 @@ class OrbitTests(unittest.TestCase):
             handler = server.make_handler(args)
         token = (self.base / "pairing-key").read_text()
 
-        def request(mac, key, version=10):
+        def request(mac, key, version=10, gesture=""):
             socket = SimpleNamespace()
             raw = (
                 f"GET /device HTTP/1.0\r\nHost: {args.lan_ip}:{args.port}\r\n"
                 f"Authorization: Bearer {key}\r\nX-Round-Device: round-{mac}\r\n"
-                f"X-Orbit-Firmware: {version}\r\nX-Orbit-Stream: rgb565le-192\r\n\r\n"
+                f"X-Orbit-Input: {gesture}\r\nX-Orbit-Firmware: {version}\r\nX-Orbit-Stream: rgb565le-192\r\n\r\n"
             )
             socket.makefile = lambda *_: io.BytesIO(raw.encode())
             result = io.BytesIO()
@@ -247,6 +247,43 @@ class OrbitTests(unittest.TestCase):
         self.assertIn(b"application/json", request(PANELS[0], token, 9)[0])
         self.app.video.stop()
         self.assertIn(b"application/json", request(PANELS[0], token)[0])
+
+        request(PANELS[0], token, 11)
+        result = self.app.start_sketch(PANELS[0], PANELS[0])
+        self.assertTrue(result["interactive"])
+        session = result["session"]
+        push = self.app.video.push_sketch
+        frame = bytes([1, 254]) * (192 * 192)
+        with self.assertRaises(ValueError):
+            push("other session", frame)
+        with self.assertRaises(ValueError):
+            push(session, frame[:-1])
+        self.assertIsNone(push(session, frame)["input"])
+        self.assertIn(b"403", request(PANELS[0], "wrong", 11)[0])
+        self.assertIn(b"application/json", request(PANELS[1], token, 11)[0])
+        headers, body = request(PANELS[0], token, 11, "465,0,1,-50,75,3")
+        self.assertIn(b"X-Orbit-Sketch: 1", headers)
+        self.assertEqual(body, frame)
+        reply = push(session, frame)
+        self.assertEqual(reply["receiving"], 1)
+        self.assertEqual(reply["input"], dict(x=1, y=0, pressed=True, tiltX=-.5, tiltY=.75, taps=3))
+        push(session, None)
+        self.assertIn(b"application/json", request(PANELS[0], token, 11)[0])
+
+    def test_sketch_does_not_replace_a_saved_scene(self):
+        self.connect(2)
+        config = self.app.status()["config"]
+        with self.assertRaises(ValueError):
+            self.app.start_sketch(PANELS[1], PANELS[1])
+        result = self.app.start_sketch(PANELS[0], PANELS[0])
+        self.assertFalse(result["interactive"])
+        with self.assertRaises(ValueError):
+            self.app.start_sketch(PANELS[0], PANELS[0])
+        self.app.video.last_frame -= 3
+        self.assertFalse(self.app.video.status()["active"])
+        with self.assertRaises(ValueError):
+            self.app.video.push_sketch(result["session"], bytes(media.FRAME_BYTES))
+        self.assertEqual(self.app.status()["config"], config)
 
     def test_flash_requires_usb_and_explicit_confirmation(self):
         calls = []

@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("Orbit Studio")]
-[assembly: System.Reflection.AssemblyVersion("0.11.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.12.0.0")]
 
 sealed class Orbit : Form {
     readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill };
@@ -157,8 +157,15 @@ sealed class Orbit : Form {
                 for (int i = 0; i < 80; ++i) {
                     await Task.Delay(250);
                     if (await browser.ExecuteScriptAsync("document.querySelectorAll('#mode-list button').length === 6" +
-                        " && document.querySelectorAll('nav a').length === 4") == "true") {
-                        result = 0;
+                        " && document.querySelectorAll('nav a').length === 5") == "true") {
+                        browser.CoreWebView2.Navigate(address + "/sketches");
+                        for (int j = 0; j < 40; ++j) {
+                            await Task.Delay(250);
+                            if (await browser.ExecuteScriptAsync("document.getElementById('hint')?.textContent.startsWith('Running locally')") == "true") {
+                                result = 0;
+                                break;
+                            }
+                        }
                         break;
                     }
                 }

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import struct
+import tarfile
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -17,7 +18,7 @@ BRIDGE = APP / "bridge"
 NOTICES = APP / "Licenses"
 PY = "3.13.17"
 WEB = "1.0.4370.26"
-VERSION = "0.11.2"
+VERSION = "0.12.0"
 
 
 def download(url, digest):
@@ -44,25 +45,24 @@ def package():
         if src.suffix in (".js", ".html"):
             text = src.read_text(encoding="utf-8").replace("Mac", "PC").replace("⌘C", "Ctrl+C")
             (BRIDGE / src.name).write_text(text, encoding="utf-8")
-        elif src.suffix in (".py", ".css", ".webp", ".ttf", ".txt"):
+        elif src.suffix in (".py", ".css", ".webp", ".png", ".ttf", ".txt"):
             shutil.copy2(src, BRIDGE)
     shutil.copy2("../LICENSE", APP)
     for src in Path("mac/notices").glob("*.txt"):
         if src.name != "Third-party.txt":
             shutil.copy2(src, NOTICES)
     shutil.copy2("windows/README.md", APP)
-    # The same v10 board image on both platforms. Only the four data segments
-    # and notices are extracted, never the Mac host binaries.
+    # Pin the exact firmware shipped in the Mac app and copy only named files.
     board = download(
-        "https://github.com/tarz-one/orbit/releases/download/v0.11.0/Orbit-Studio-0.11.0-Apple-Silicon.zip",
-        "c67f51480b9a6c1b941906a46c278fe3ddd1c4b76eb349e8c771b7a9be527c20")
-    with ZipFile(board) as z:
+        "https://github.com/tarz-one/orbit/releases/download/v0.12.0/Orbit-Firmware-11-build-resources.tar.gz",
+        "6e4a23fd3fdd858e1c9ed1f2f01ee7b006b6b2539f3e4c2fcd3a2c6916cf007e")
+    with tarfile.open(board, "r:gz") as z:
         (BRIDGE / "firmware").mkdir()
         for name in ("bridge/LVGL-LICENCE.txt", "Licenses/esptool-5.0.2.tar.gz",
                      "bridge/firmware/Orbit_Display.ino.bootloader.bin",
                      "bridge/firmware/Orbit_Display.ino.partitions.bin",
                      "bridge/firmware/Orbit_Display.ino.bin", "bridge/firmware/boot_app0.bin"):
-            (APP / name).write_bytes(z.read("Orbit Studio.app/Contents/Resources/" + name))
+            (APP / name).write_bytes(z.extractfile(name).read())
     python = download(f"https://www.python.org/ftp/python/{PY}/python-{PY}-embed-amd64.zip",
                       "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38")
     with ZipFile(python) as z:

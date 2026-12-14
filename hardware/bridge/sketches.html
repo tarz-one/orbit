@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit · Sketches</title><style>
+__ORBIT_STYLE__
+.lab{display:grid;grid-template-columns:0.94fr 1.06fr;gap:5%;align-items:start}
+.lab-top,.tools,.readout{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lab-top,.readout{justify-content:space-between}
+.lab-top{margin-bottom:26px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.tools select{max-width:185px}
+.lab-face{text-align:center;padding:12px 0}
+.rim{margin:0 auto 30px;width:min(94%,50vh,470px);background:var(--rim);padding:8px;border-radius:50%;box-shadow:var(--shadow)}
+#art{background:black;display:block;border-radius:50%;width:100%;aspect-ratio:1;cursor:crosshair;touch-action:none;box-shadow:0 0 0 2px #000b}
+.note,.lab-face p,details{color:var(--muted);font-size:13px}
+.lab-face .tools{margin:12px auto;justify-content:center}
+.lab .eyebrow{font:600 11px var(--mono);letter-spacing:.14em;color:var(--blue)}
+#editor{margin:12px 0 8px;font:13px/1.58 var(--mono);tab-size:2;resize:vertical;width:100%;height:clamp(245px,40vh,520px);display:block;padding:18px;color:var(--ink);border:1px solid var(--line);border-radius:16px;background:var(--field);white-space:pre;overflow:auto}
+#editor:focus-visible{outline:2px solid var(--blue)}
+#hint{min-height:21px;overflow-wrap:anywhere}
+#hint[data-error=true]{color:var(--warning)}
+.lab .tools button{font-size:13px}
+.lab summary{cursor:pointer;color:var(--ink);font-weight:600}
+.lab details{margin:14px 0;border-top:1px solid var(--line);padding-top:13px}
+.lab details p{margin:7px 0;overflow-wrap:anywhere}
+.lab .action{margin:12px 0}
+.lab .action>button:first-of-type{margin-left:auto}
+.lab-top select{max-width:210px}
+#code-title{margin:5px 0 0}
+@media(max-width:840px){.lab{grid-template-columns:1fr}.rim{width:min(62vw,340px)}.lab-top{gap:14px}.lab-top .tools{gap:7px}}
+</style><body>__CHROME__
+<main>
+  <div class="lab-top">
+    <div class="tools"><select id="examples" aria-label="Starter sketch"><option value="swarm">Fireflies</option><option value="meter">Usage meter</option><option value="draft" hidden>My draft</option></select>
+    <button id="open">Import .js</button><input type="file" accept=".js,.txt" id="source" hidden></div>
+    <div class="tools"><select id="target" aria-label="Sketch destination" hidden></select><button id="stream" disabled>Stream sketch</button></div>
+  </div>
+  <div class="lab">
+    <section class="lab-face" aria-label="Interactive sketch preview">
+      <div class="rim"><canvas aria-label="Tap or drag to interact with the sketch" width="384" height="384" id="art"></canvas></div>
+      <p id="gesture">Drag to gather the swarm. Tap to scatter it.</p>
+      <div class="tools"><button id="tap">Tap center</button><button id="pause">Pause</button></div>
+      <p id="connection" role="status">Local preview</p>
+    </section>
+    <section>
+      <div class="readout"><span class="eyebrow">JAVASCRIPT / 192 × 192</span><span class="note" id="save-state">Starter sketch</span></div>
+      <h2 id="code-title">Fireflies</h2>
+      <textarea id="editor" aria-label="Sketch code" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+      <div id="hint" role="status" class="note">Only run sketches you trust. Imported code waits for Run.</div>
+      <div class="tools action"><label class="note"><input type="checkbox" id="data"> Local data</label><button id="copy">Copy code</button><button class="primary" id="run">Run sketch</button></div>
+      <details><summary>How to build a sketch</summary>
+        <p>Orbit runs your JavaScript once per frame. Draw with <code>ctx</code>, a Canvas 2D context. The circle is 192 pixels across and centered at (96, 96). Use <code>state</code> to remember values between frames.</p>
+        <p><code>input</code> includes time and dt in seconds, x and y in pixels, pressed, tap, tiltX and tiltY. Local data passes JSON into <code>input.data</code> when enabled.</p>
+        <p>Copy your code into a .js file to share it. One draft is saved on this computer. Your computer must stay connected while streaming. Firmware 11 adds touch and tilt from the first display in the group.</p>
+      </details>
+    </section>
+  </div>
+</main><script>__SKETCH_JS__</script></body></html>

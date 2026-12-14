@@ -15,6 +15,7 @@ struct OrbitControls {
   int gifScale=100,gifSpeed=100;
   bool paused=false,solo=false;
   float speed=1,scale=1,intensity=1,ballSize=1,gravity=1,bounce=.78f;
+  float detail=.5f,form=.5f,motion=.5f;
   uint32_t accent=0,revision=0,pulse=0;
   char asset[33]={},assetHash[65]={};
   uint32_t assetBytes=0;
@@ -53,3 +54,6 @@ void usage_network_alert_finished(uint32_t id, AlertFrameTiming timing);
 // Only the display task frees a frame once it has been accepted.
 constexpr unsigned orbitStreamBytes = 192u * 192u * 2u;
 bool orbit_take_frame(uint8_t*& pixels);
+
+// Only an active sketch on the paired computer receives display gestures.
+void orbit_sketch_input(int x,int y,bool down,int tiltX,int tiltY,uint16_t taps);

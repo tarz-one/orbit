@@ -40,7 +40,7 @@
 .mode-choice[aria-pressed=true] canvas{outline:2px solid var(--blue);outline-offset:3px}
 .control-description,.gif-empty,.page-foot,.setup p,#gif-job,#gif-failures{font-size:13px;line-height:1.5}
 .control-description{margin:12px 0 18px}
-#sliders{padding:16px 0 12px;border-block:1px solid var(--line);margin-bottom:15px;display:grid;gap:10px}
+#sliders{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;padding:16px 0 12px;border-block:1px solid var(--line);margin-bottom:15px;display:grid;row-gap:10px}
 .range-field{display:block}.range-field input,.gif-scale-control input{margin-top:3px}
 .color-control{margin:10px 0;gap:12px}
 .color-control label{flex:1}

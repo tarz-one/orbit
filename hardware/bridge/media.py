@@ -5,6 +5,8 @@ import math
 import os
 from pathlib import Path
 import shutil
+import secrets
+import re
 import subprocess
 import sys
 import threading
@@ -134,6 +136,7 @@ class Video:
     def __init__(self):
         self.lock = threading.RLock()
         self.proc = None
+        self.sketch = None
         self.frame = None
         self.targets = ()
         self.message = ""
@@ -141,10 +144,59 @@ class Video:
         self.duration = 0
         self.receivers = {}
 
+    def _expire(self):
+        if self.sketch and time.monotonic() - self.last_frame > 2:
+            self.stop("Sketch disconnected.")
+
+    def open_sketch(self, targets):
+        with self.lock:
+            self._expire()
+            if self.proc or self.sketch:
+                raise ValueError("Stop the current stream first.")
+            self.targets = tuple(targets)
+            self.started = self.last_frame = time.monotonic()
+            self.duration = 0
+            self.input = None
+            self.input_at = 0
+            self.receivers.clear()
+            self.sketch = secrets.token_hex(16)
+            self.message = "Streaming sketch"
+            return self.sketch
+
+    def push_sketch(self, session, frame):
+        with self.lock:
+            self._expire()
+            if not self.sketch or not secrets.compare_digest(session, self.sketch):
+                raise ValueError("The sketch stopped. Start streaming again.")
+            if frame is None:
+                self.stop()
+                return {}
+            if len(frame) != FRAME_BYTES:
+                raise ValueError("Expected a 192 × 192 RGB565 frame.")
+            self.frame = frame
+            self.last_frame = time.monotonic()
+            return {"input": self.input if self.last_frame - self.input_at < .8 else None,
+                    "receiving": self.status()["receiving"]}
+
+    def read_sketch(self, mac, gesture=""):
+        with self.lock:
+            self._expire()
+            if not self.sketch or mac not in self.targets or self.frame is None:
+                return None
+            if mac == self.targets[0] and re.fullmatch(r"\d{1,3},\d{1,3},[01],-?\d{1,3},-?\d{1,3},\d{1,5}", gesture):
+                x, y, down, gx, gy, taps = map(int, gesture.split(","))
+                if x < 466 and y < 466 and taps <= 65535:
+                    self.input = dict(x=x / 465, y=y / 465, pressed=bool(down), taps=taps,
+                                      tiltX=max(-1,min(1,gx/100)), tiltY=max(-1,min(1,gy/100)))
+                    self.input_at = time.monotonic()
+            self.receivers[mac] = time.monotonic()
+            return self.frame
+
     def status(self):
         with self.lock:
+            self._expire()
             return dict(
-                active=self.proc is not None,
+                active=self.proc is not None or bool(self.sketch),
                 message=self.message,
                 targets=list(self.targets),
                 elapsed=round(time.monotonic() - self.started, 1) if self.proc else 0,
@@ -154,14 +206,14 @@ class Video:
 
     def read(self, mac):
         with self.lock:
-            if mac in self.targets and self.frame is not None:
+            if not self.sketch and mac in self.targets and self.frame is not None:
                 self.receivers[mac] = time.monotonic()
                 return self.frame
 
     def stop(self, message=""):
         with self.lock:
             old = self.proc
-            self.proc = self.frame = None
+            self.proc = self.frame = self.sketch = None
             self.targets = ()
             self.receivers.clear()
             self.message = message
@@ -170,7 +222,8 @@ class Video:
 
     def start(self, source, meta, targets):
         with self.lock:
-            if self.proc:
+            self._expire()
+            if self.proc or self.sketch:
                 raise ValueError("Stop the current stream first.")
             self.duration = meta["sourceDuration"]
             args = command(source, 0, self.duration, meta["fit"], "pipe:1", stream=True)

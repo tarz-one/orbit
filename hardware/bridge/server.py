@@ -35,7 +35,9 @@ EMPTY_SLOTS = [
 
 def page(name):
     template = (ROOT / name).read_text()
-    return template.replace("__CHROME__", (ROOT / "chrome.html").read_text())
+    brand = base64.b64encode((ROOT / "planet.png").read_bytes()).decode()
+    chrome = (ROOT / "chrome.html").read_text().replace("__PLANET__", brand)
+    return template.replace("__CHROME__", chrome)
 
 
 def style():
@@ -150,6 +152,8 @@ def allow_request(client, host, path, authorization, lan_ip, port, token, device
             "/health",
             "/pairing/status",
             "/modes",
+            "/sketches",
+            "/sketch-worker.js",
             "/gifs",
             "/canvas",
             "/canvas/status",
@@ -189,6 +193,7 @@ def make_handler(args):
     studio = Studio(args.support, ROOT)
     canvas = Canvas(args.support, studio)
     studio.canvas = canvas
+    sketch_data = {}
     last_display = [None]
     display_lock = threading.Lock()
 
@@ -203,12 +208,17 @@ def make_handler(args):
             self.end_headers()
             self.wfile.write(body)
 
-        def raw_reply(self, status, body, content_type):
+        def raw_reply(self, status, body, content_type, *, sketch=False, worker=False):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
+            if sketch:
+                self.send_header("X-Orbit-Sketch", "1")
+            if worker:
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'none'; script-src 'unsafe-eval'; connect-src 'none'; worker-src 'none'")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -225,11 +235,12 @@ def make_handler(args):
                 self.json_reply(403, {"error": "Open this control in Orbit Studio"})
                 return
             try:
-                is_upload = self.path == "/studio/import"
+                frame = self.path == "/studio/sketch/frame"
+                is_upload = self.path == "/studio/import" or frame
                 length = int(self.headers.get("Content-Length", "0"))
                 expected = "application/octet-stream" if is_upload else "application/json"
                 if (
-                    not 0 < length <= (64 * 1024 * 1024 if is_upload else 2048)
+                    not 0 < length <= (192*192*2 if frame else 64 * 1024 * 1024 if is_upload else 2048)
                     or self.headers.get("Transfer-Encoding")
                     or self.headers.get_content_type() != expected
                 ):
@@ -248,6 +259,17 @@ def make_handler(args):
                 if self.path == "/studio/config":
                     editing_asset = value.pop("editingAsset", None)
                     result = studio.apply(value, destination, preview_source, editing_asset)
+                elif self.path == "/studio/sketch/start":
+                    result = studio.start_sketch(destination, preview_source)
+                elif frame or self.path == "/studio/sketch/stop":
+                    result = studio.video.push_sketch(self.headers.get("X-Orbit-Sketch",""), raw if frame else None)
+                elif self.path == "/studio/sketch/data":
+                    if not isinstance(value.get("data"), dict):
+                        raise ValueError("Provide a JSON object under data.")
+                    sketch_data["current"] = value["data"]
+                    result = {"updated": True}
+                elif self.path == "/studio/sketch/read":
+                    result = {"data": sketch_data.get("current", {})}
                 elif self.path == "/studio/pulse":
                     result = studio.pulse(destination, preview_source)
                 elif self.path == "/studio/target":
@@ -424,6 +446,15 @@ def make_handler(args):
                         "application/octet-stream",
                     )
                     return
+                if self.path == "/sketch-worker.js":
+                    self.raw_reply(200, (ROOT / "sketch-worker.js").read_bytes(),
+                                   "application/javascript; charset=utf-8", worker=True)
+                    return
+                if self.path == "/sketches":
+                    html = page("sketches.html").replace("__ORBIT_STYLE__", style())
+                    html = html.replace("__SKETCH_JS__", (ROOT / "sketches.js").read_text())
+                    self.raw_reply(200, html.encode(), "text/html; charset=utf-8")
+                    return
                 if self.path in ("/modes", "/gifs"):
                     template = (
                         page("studio.html").replace("__ORBIT_STYLE__", style())
@@ -563,6 +594,11 @@ def make_handler(args):
                             and route == "wifi"
                             and self.headers.get("X-Orbit-Stream") == "rgb565le-192"
                         ):
+                            gesture = self.headers.get("X-Orbit-Input", "") if version >= 11 else ""
+                            pixels = studio.video.read_sketch(device[6:], gesture)
+                            if pixels:
+                                self.raw_reply(200, pixels, "application/octet-stream", sketch=True)
+                                return
                             pixels = studio.video.read(device[6:])
                             if pixels:
                                 self.raw_reply(200, pixels, "application/octet-stream")

@@ -50,6 +50,7 @@ visual::Input input;
 orbit_motion::Orientation orientation;
 OrbitGif gif;
 uint8_t* livePixels = nullptr;
+uint16_t liveTaps = 0;
 uint32_t liveAt = 0;
 int16_t gifAxis[visual::kSize];
 int mappedGifScale = 0;
@@ -152,6 +153,7 @@ void render(lv_event_t* event) {
 void touch(lv_event_t* event) {
   auto code=lv_event_get_code(event);lv_indev_t* dev=lv_indev_get_act();if(!dev)return;
   lv_point_t point;lv_indev_get_point(dev,&point);
+  if(code==LV_EVENT_PRESSED && livePixels && !current.setup) ++liveTaps;
   if(code==LV_EVENT_PRESSED){pressSince=millis();pressPoint=point;maxTravel=0;held=false;aligning=false;pressEntering=!current.setup;input.touching=!current.setup;}
   if(code==LV_EVENT_PRESSED||code==LV_EVENT_PRESSING) {
     input.touchX=point.x;input.touchY=point.y;
@@ -164,7 +166,7 @@ void touch(lv_event_t* event) {
   if(code==LV_EVENT_RELEASED||code==LV_EVENT_PRESS_LOST) {
     input.touching=false;
     const bool alignGesture=aligning;aligning=false;
-    if(code==LV_EVENT_PRESS_LOST||held||current.setup)return;
+    if(code==LV_EVENT_PRESS_LOST||held||current.setup||livePixels)return;
     uint32_t elapsed=millis()-pressSince;int dx=point.x-pressPoint.x,dy=point.y-pressPoint.y;
     const bool sideways=elapsed<1000&&abs(dx)>65&&abs(dx)>abs(dy)*1.3f;
     if(showingCanvas) {
@@ -346,7 +348,7 @@ void tick(lv_timer_t* timer) {
     activeRevision=c.revision;activeMode=c.mode==0?1:c.mode;
     if(activeMode>=1&&activeMode<=6)engine.setMode(activeMode-1);
     engine.setPalette(c.palette);engine.setPaused(c.paused);
-    visual::Settings settings{c.speed,c.scale,c.intensity,c.ballSize,c.gravity,c.bounce,c.accent};engine.configure(settings);
+    visual::Settings settings{c.speed,c.scale,c.intensity,c.ballSize,c.gravity,c.bounce,c.accent,c.detail,c.form,c.motion};engine.configure(settings);
     if(c.pulse!=lastPulse){lastPulse=c.pulse;engine.pulse();}
     if (modeChanged) announce();
     usage_network_ack(activeRevision,gif.id);
@@ -357,7 +359,7 @@ void tick(lv_timer_t* timer) {
     orientation.align(resumeHeading*.001745329252f);canvas_motion(orientation.reading());
   }
   showingCanvas=!livePixels && canvas.assigned && (canvas.alignment.visible||(canvas.mode&&!current.controls.solo)) && !current.setup;
-  if((canvas.assigned || (activeMode>=1 && activeMode<=6)) && uint32_t(now-lastMotionSample)>=20) {
+  if((livePixels || canvas.assigned || (activeMode>=1 && activeMode<=6)) && uint32_t(now-lastMotionSample)>=20) {
     sampleMotion(now);lastMotionSample=now;
   }
   const int face=livePixels?11:showingCanvas?8:activeMode;
@@ -378,6 +380,8 @@ void tick(lv_timer_t* timer) {
     char message[250];snprintf(message,sizeof(message),"WI-FI SETUP\n\nJoin %s\n\nPassword\n%s\n\nOpen 192.168.4.1\n\nHold 3 seconds to return",current.setupName,current.setupPassword);
     setText(setupLabel,message);
   } else if(livePixels) {
+    orbit_sketch_input(int(input.touchX),int(input.touchY),input.touching,
+                       int(input.tiltX*100),int(input.tiltY*100),liveTaps);
     redrawScene |= newVideo;
   } else if(showingCanvas) {
     const uint32_t since=millis()-canvas.sampledAt;

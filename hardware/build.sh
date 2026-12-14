@@ -16,7 +16,7 @@ swift=(xcrun swiftc -parse-as-library -O -target "$target" -module-cache-path "$
 cp mac/OrbitPlanet.icns "$resources/"
 cp mac/Info.plist "$app/Contents/"
 clang++ -target "$target" -std=c++17 -O2 -dynamiclib -Wl,-install_name,@rpath/libOrbitPreview.dylib -IOrbit_Display mac/PreviewEngine.cpp Orbit_Display/visual_engine.cpp -o "$dest/libOrbitPreview.dylib"
-cp bridge/{chrome.html,canvas.html,canvas.js,canvas-works.webp,draw-frame.js,firmware.js,orbit-style.css,setup.html,studio.css,studio.html,studio.js,SpaceGrotesk.ttf,OFL-SpaceGrotesk.txt} "$dest/"
+cp bridge/{chrome.html,planet.png,sketches.html,sketches.js,sketch-worker.js,canvas.html,canvas.js,canvas-works.webp,draw-frame.js,firmware.js,orbit-style.css,setup.html,studio.css,studio.html,studio.js,SpaceGrotesk.ttf,OFL-SpaceGrotesk.txt} "$dest/"
 for helper in OrbitBridge esptool; do
   ditto --norsrc --noextattr "build/tools/$helper" "$resources/tools/$helper"
 done

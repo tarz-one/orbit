@@ -5,26 +5,34 @@ const names = ["Usage", "Nucleus", "Liquid", "Sigil", "Entity", "Organism", "Gra
 const ids = names.map((x) => x.toLowerCase());
 names[7] = "Media";
 const descriptions = {
-  nucleus: "An orbiting core. Tap for a radial flare or drag to bend its planes.",
+  nucleus: "Tap to flare the eclipse. Drag to tilt the disk.",
   liquid: "Flowing contours. Tap to ripple or drag to stir.",
-  sigil: "Geometry with momentum. Tap to kick it into a spin.",
+  sigil: "Tap either side to spin the rosette, or drag to turn it.",
   entity: "A watchful eye. Tap for a startled blink or drag to move its gaze.",
-  organism: "Branching tendrils. Tap to bloom, drag to draw them toward you.",
-  gravity: "Weighted balls that collide, bounce, and react to tilt. Tap for a shockwave.",
+  organism: "Tap to open the bloom. Drag to pull the seeds into a spiral.",
+  gravity: "Tilt to roll the marbles. Drag to push them or tap to scatter them.",
 };
 const paletteColors = [
   [0, 0, 0],
-  [0xff4028, 0x6465ff, 0x13d7d2],
-  [0x43cdd5, 0xee7c45, 0x92e7c1],
-  [0xd7b46e, 0x38c7e6, 0xf37d9b],
-  [0x36c3c3, 0xff8b37, 0x825aee],
-  [0x37c897, 0xeaa045, 0x9e6bed],
-  [0xeda342, 0x5aa8f2, 0x44d6a3],
+  [0xff3824, 0x6465ff, 0x13d7d2],
+  [0x00e9ff, 0xee7c45, 0x92e7c1],
+  [0xffb842, 0x38c7e6, 0xf37d9b],
+  [0x20ffe6, 0xff8b37, 0x825aee],
+  [0x48ffab, 0xeaa045, 0x9e6bed],
+  [0xfd569c, 0x5aa8f2, 0x44d6a3],
   [0, 0, 0],
 ];
 function currentColor() {
   return draft.accent || paletteColors[ids.indexOf(draft.mode)]?.[draft.palette] || 0x609bff;
 }
+const character = {
+  nucleus: ["Orbit bands", "Core size", "Disk tilt"],
+  liquid: ["Layers", "Lobes", "Twist"],
+  sigil: ["Petals", "Arc width", "Counterspin"],
+  entity: ["Iris fibers", "Pupil size", "Gaze range"],
+  organism: ["Seeds", "Stem length", "Sway"],
+  gravity: ["Tap force", "Vortex", "Trails"],
+};
 const ranges = [
   ["speed", "Speed", 0.25, 2, 0.05, "×"],
   ["scale", "Size", 0.6, 1.2, 0.02, "×"],
@@ -138,6 +146,7 @@ async function flush() {
   await commit;
 }
 function format(value, suffix) {
+  if (suffix === "%") return Math.round(Number(value) * 100) + "%";
   return (
     Number(value)
       .toFixed(suffix === "×" ? 2 : 2)
@@ -150,6 +159,10 @@ function renderControls() {
   const visible = ranges.filter(
     ([key]) => mode === "gravity" || !["ballSize", "gravity", "bounce"].includes(key),
   );
+  if (character[mode]) {
+    ["detail", "form", "motion"].forEach((key, i) =>
+      visible.push([key, character[mode][i], 0, 1, 0.01, "%"]));
+  }
   if (controlsMode !== mode) {
     controlsMode = mode;
     $("sliders").replaceChildren();
@@ -493,6 +506,7 @@ $("reset-mode").onclick = async () => {
       ballSize: 1,
       gravity: 1,
       bounce: 0.78,
+      detail: 0.5, form: 0.5, motion: 0.5,
       palette: 0,
       accent: 0,
       paused: false,

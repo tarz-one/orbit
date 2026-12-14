@@ -45,7 +45,7 @@ class PackagedTests(unittest.TestCase):
         subprocess.run(cmd, check=True, env=self.env, timeout=20, stdout=subprocess.DEVNULL)
         if WINDOWS:
             self.assertEqual(hashlib.sha256(result.read_bytes()).hexdigest(),
-                             "3e2108fbf4b592a832426b85885e03437c7ecfef7f31c29dfafc56ef37535b23")
+                             "ca37cf89869dc04ca94e904256a86b48f9fd3e80664a650e9d314925e46de58c")
         else:
             self.assertEqual(result.read_bytes(), (ROOT / "build/esp32/Orbit_Display.ino.merged.bin").read_bytes())
 
@@ -78,10 +78,18 @@ class PackagedTests(unittest.TestCase):
                 time.sleep(.1)
         else:
             self.fail("Bundled helper did not start")
-        for route in ("/modes", "/gifs", "/canvas", "/setup"):
+        for route in ("/modes", "/gifs", "/canvas", "/sketches", "/setup"):
             page = get(route)
             self.assertIn(b'aria-label="Dark mode"', page)
-            self.assertNotIn(b"__CHROME__", page)
+            for marker in (b"__CHROME__", b"__SKETCH_JS__", b"__PLANET__"):
+                self.assertNotIn(marker, page)
+        with urlopen(base + "/sketch-worker.js", timeout=5) as worker:
+            self.assertIn("connect-src 'none'", worker.headers["Content-Security-Policy"])
+            self.assertIn(b"OffscreenCanvas", worker.read())
+        self.assertEqual(json.loads(get("/studio/sketch/read", {"check": True}))["data"], {})
+        example = {"value": 72, "label": "REMAINING"}
+        get("/studio/sketch/data", {"data": example})
+        self.assertEqual(json.loads(get("/studio/sketch/read", {"check": True}))["data"], example)
         self.assertTrue(json.loads(get("/firmware/status"))["available"])
         self.assertEqual(json.loads(get("/studio/status"))["assets"], [])
         for route in ("/studio/frame", "/studio/thumbnails", "/canvas/frame"):

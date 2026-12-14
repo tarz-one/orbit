@@ -2,7 +2,7 @@
 
 This unsigned preview targets Windows 11 x64. Close Orbit and run **Setup.exe**. Launch Orbit Studio from Start. Setup installs for your Windows account and registers Orbit Studio under Installed apps. After confirming it opens from Start, you can remove the installer and the old portable folder. Windows may show an unknown publisher warning. If Orbit reports a missing browser runtime, use [Microsoft's WebView2 installer](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-Your library and pairing data stay in %LOCALAPPDATA%\Orbit Studio. The editor works offline. For a display, open **Displays** and follow the USB and Wi-Fi steps on a trusted private network. The app leaves firewall rules alone. If your PC changes networks, close Orbit and reopen it.
+Your library and pairing data stay in %LOCALAPPDATA%\Orbit Studio. The editor works offline. In Sketches, import a trusted .js sketch, review the source and choose Run sketch. See the [sketch guide](https://github.com/tarz-one/orbit/blob/main/hardware/SKETCHES.md). For a display, open **Displays** and follow the USB and Wi-Fi steps on a trusted private network. The app leaves firewall rules alone. If your PC changes networks, close Orbit and reopen it.
 
 ## Build from source
 
@@ -12,6 +12,6 @@ Your library and pairing data stay in %LOCALAPPDATA%\Orbit Studio. The editor wo
 
 ## Components
 
-Orbit is MIT licensed. The firmware and its notices come from the [Orbit v0.11.0 board build](https://github.com/tarz-one/orbit/tree/v0.11.0/hardware). It includes Arduino-ESP32 3.3.0, LVGL, Montserrat, modified Waveshare V3 drivers and the Espressif SH8601 driver. The build verifies the published archive before extracting the four firmware images. Rebuild the firmware on macOS with the instructions in hardware/README.md.
+Orbit is MIT licensed. The firmware and its notices come from the [Orbit v0.12.0 board build](https://github.com/tarz-one/orbit/tree/v0.12.0/hardware). It includes Arduino-ESP32 3.3.0, LVGL, Montserrat, modified Waveshare V3 drivers and the Espressif SH8601 driver. The build verifies the firmware 11 build archive before extracting the four firmware images. Rebuild the firmware on macOS with the instructions in hardware/README.md.
 
 The separate esptool command is distributed with its source in Licenses. The separate FFmpeg and ffprobe programs are built from the unmodified FFmpeg sources under LGPL 2.1 or later. The source, license and build script are in Licenses. The Microsoft WebView2 SDK license is there too. See runtime for the Python license and individual package notices, and bridge for the Space Grotesk and LVGL licenses.

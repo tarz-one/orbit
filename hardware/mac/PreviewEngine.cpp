@@ -62,7 +62,7 @@ extern "C" int orbit_scale_gif(const uint8_t* packed, size_t bytes, int percent,
 }
 extern "C" int orbit_preview_frame(void* pointer,int mode,int palette,int paused,const float* values,unsigned accent,float dt,float tx,float ty,int touching,float gx,float gy,int pulse,unsigned char* out,int capacity) {
   auto& p=*static_cast<Preview*>(pointer);
-  visual::Settings settings{values[0],values[1],values[2],values[3],values[4],values[5],accent};
+  visual::Settings settings{values[0],values[1],values[2],values[3],values[4],values[5],accent,values[6],values[7],values[8]};
   p.engine.configure(settings);p.engine.setMode(mode);p.engine.setPalette(palette);p.engine.setPaused(paused!=0);
   if(pulse) p.engine.pulse(tx,ty);
   visual::Input input{gx,gy,tx,ty,touching!=0};p.engine.step(dt,input);p.engine.render(p.frame);

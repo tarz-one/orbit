@@ -168,11 +168,12 @@ struct OrbitWebView: NSViewRepresentable {
             guard frame.request.url?.host == "127.0.0.1", frame.request.url?.port == 18766, let window = webView.window,
                   window.attachedSheet == nil else { completionHandler(nil); return }
             let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.gif, .mpeg4Movie, .quickTimeMovie]
+            let sketch = frame.request.url?.path == "/sketches"
+            panel.allowedContentTypes = sketch ? [.javaScript, .plainText] : [.gif, .mpeg4Movie, .quickTimeMovie]
             panel.allowsMultipleSelection = parameters.allowsMultipleSelection
             panel.canChooseDirectories = false
             panel.prompt = "Import"
-            panel.message = "Choose GIF, MP4 or MOV files."
+            panel.message = sketch ? "Choose a JavaScript sketch you trust." : "Choose GIF, MP4 or MOV files."
             if !NSApp.isActive { NSApp.activate() }
             window.makeKeyAndOrderFront(nil)
             panel.beginSheetModal(for: window) { result in
@@ -183,7 +184,7 @@ struct OrbitWebView: NSViewRepresentable {
             guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
             if url.host == "127.0.0.1" && url.port == 18766 && url.scheme == "http" {
                 self.url = url
-                onNavigate(["/setup":"Display", "/modes":"Modes", "/gifs":"Media", "/canvas":"Canvas"][url.path] ?? "Display")
+                onNavigate(["/setup":"Display", "/modes":"Modes", "/gifs":"Media", "/canvas":"Canvas", "/sketches":"Sketches"][url.path] ?? "Display")
                 decisionHandler(.allow)
             }
             else {
@@ -200,7 +201,7 @@ struct OrbitView: View {
             Color(nsColor: .windowBackgroundColor)
             if runtime.ready {
                 OrbitWebView(url: runtime.home.appendingPathComponent(
-                    ["Modes":"modes", "Media":"gifs", "Display":"setup", "Canvas":"canvas"][runtime.page] ?? "modes"),
+                    ["Modes":"modes", "Media":"gifs", "Display":"setup", "Canvas":"canvas", "Sketches":"sketches"][runtime.page] ?? "modes"),
                     reloadID: runtime.reloadID, onNavigate: { runtime.page = $0 })
             } else {
                 VStack(spacing: 19) {
