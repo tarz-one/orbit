@@ -4,11 +4,20 @@ Connect a Waveshare ESP32-S3-Touch-AMOLED-1.43 with a USB data cable. Once paire
 
 ## Using Orbit Studio
 
-**[Mac](https://github.com/tarz-one/orbit/releases/download/v0.11.1/Orbit-Studio-0.11.1-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
+**[Mac](https://github.com/tarz-one/orbit/releases/download/v0.12.0/Orbit-Studio-0.12.0-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
 
-**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.11.1/Orbit-Studio-0.11.1-Windows-x64.zip)** · Windows 11 x64. Choose **Extract All**, then open **Orbit Studio.exe** in the extracted folder. Keep the folder together. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
+**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.12.0/Orbit-Studio-0.12.0-Windows-x64-Setup.exe)** · Windows 11 x64. Close any running copy, run **Setup.exe**, then launch **Orbit Studio** from Start. Setup installs for the current user. Once the app opens from Start, you can delete the installer and any old portable copy. Use Installed apps to uninstall. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
 
-Orbit opens in **Modes**. Use the sun or moon to change appearance. Preview and media import work offline. Both downloads include firmware 10, USB tools and the local runtime. If your display already runs firmware 10, skip flashing. Pair it again if you switch computers.
+Orbit opens in **Modes**. Use the sun or moon to change appearance. Preview and media import work offline. Both installers include firmware 11, USB tools and the local runtime. No separate firmware download is needed.
+
+**Upgrading an existing display** · Update the board to firmware 11 for the redesigned modes and for physical touch and tilt in sketches. The app never flashes automatically. Back up anything you need before updating. Pair again if you switch computers.
+
+## Create with Orbit
+
+- **Modes** · Drag, tap or tilt the preview, tune the mode, then send it to the board. Liquid has controls for layers, lobes and twist. Gravity adds tap force, vortex and trails alongside ball size, weight and bounce.
+- **Sketches** · Import a trusted JavaScript file or edit a starter, choose **Run sketch**, then **Stream sketch**. The computer draws the frames. Stop streaming to return to the previous scene. Try the [timer and tracker examples](SKETCHES.md).
+- **Media** · [Trim loops and stream video](#play-media).
+- **Canvas** · [Pair two displays](#add-displays) for a shared scene.
 
 ## Build from source
 
@@ -33,7 +42,7 @@ bash hardware/build.sh
 open "hardware/build/Orbit Studio.app"
 ```
 
-The first build fetches the [Waveshare examples](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.43/Resources-And-Documents) and verifies the V3 archive by SHA-256. Set `ORBIT_WAVESHARE_ZIP` to the path of a local V3 ZIP to skip this download. The build uses uv to set up Python 3.13 and [pinned dependencies](requirements-build.txt) in an isolated environment. It compiles firmware 10, checks each flash offset, packages the Swift app with its helpers and signs it locally. Building never flashes a board.
+The first build fetches the [Waveshare examples](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.43/Resources-And-Documents) and verifies the V3 archive by SHA-256. Set `ORBIT_WAVESHARE_ZIP` to the path of a local V3 ZIP to skip this download. The build uses uv to set up Python 3.13 and [pinned dependencies](requirements-build.txt) in an isolated environment. It compiles firmware 11, checks each flash offset, packages the Swift app with its helpers and signs it locally. Building never flashes a board.
 
 If a synced folder adds Finder metadata to the app, extract `hardware/build/Orbit Studio.zip` in a local folder outside cloud storage. The build checks the extracted app’s signature before exporting the archive.
 
@@ -61,7 +70,7 @@ Import GIFs up to 12 MB or compatible MP4 and MOV files up to 64 MB in **Media**
 | --- | --- |
 | **Send** | Applies the scene once. A media loop uses up to six seconds at 192 × 192 and 12 fps. The display caches it when space permits. |
 | **Live** | Sends changes to the selected displays as you make them. Turn it off to edit privately. |
-| **Stream video** | Plays the entire source video once from the computer, using Fit or Fill. Requires firmware 10 and direct Wi-Fi. Targets 10 fps. Actual speed depends on the network. |
+| **Stream video** | Plays the entire source video once from the computer, using Fit or Fill. Requires firmware 10 or later and direct Wi-Fi. Targets 10 fps. Actual speed depends on the network. |
 
 To make a loop, choose Fit or Fill, set the start and duration, then apply the trim. Drag in the preview to position it. Scale, offsets, speed and trim apply to the loop. A stream returns to the previous scene when it finishes.
 
@@ -74,7 +83,7 @@ Pair each board with its own code. **Destination** selects an individual display
 ## What has been tested
 
 - **November 2026** · Orbit 0.9.4 and firmware 9 ran on physical displays. Hardware checks covered flashing, separate Wi-Fi connections, GIF transfers, positioning, cached playback and reconnection.
-- **December 2026** · The Mac and Windows builds run tests for a clean install, GIF and video import, streaming, target selection, firmware assembly and simulated groups of up to six displays. The Windows launcher also checks that the editor renders. Windows USB and Wi-Fi with real boards, firmware 10, full-length streaming performance and six simultaneous physical displays still need hardware testing.
+- **December 2026** · The Mac and Windows builds run tests for a clean install, GIF and video import, streaming, target selection, firmware assembly and simulated groups of up to six displays. The Windows installer checks cover the Start menu shortcut, installed editor, Fireflies sketch, reinstall, uninstall and preservation of test data. The renderer stress test covers 3,600 frames. Simulated panels exercise sketch streaming, touch, tilt and returning to the prior mode. Firmware 11, Windows USB and Wi-Fi, sustained video performance and six simultaneous physical displays still need testing on hardware.
 
 ## Contribute
 
