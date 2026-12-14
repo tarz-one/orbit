@@ -1,0 +1,400 @@
+<!doctype html>
+<!--
+Required Notice: Copyright 2026 Bryan Assi (https://github.com/tarz-one)
+PolyForm Noncommercial 1.0.0
+https://polyformproject.org/licenses/noncommercial/1.0.0
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Orbit · Bryan Assi</title>
+<style>
+:root{--paper:#e3e8f1;--ink:#162036;--blue:#3b46b8;--muted:#4c5870;--rule:#16203638;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 42% 38%,#f9fbff 0%,var(--paper) 68%,#d5ddeb);margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink)}
+main{margin:auto;width:min(1180px,92%);min-height:100svh;display:flex;flex-direction:column}
+header,footer,.toolbar,.tune,.controls,.modes,.title{display:flex;align-items:center;gap:12px}
+header,footer,.toolbar{justify-content:space-between}
+header{padding:clamp(18px,3vh,40px) 0;border-bottom:1px solid var(--rule)}
+h1{font-size:39px;font-weight:640;letter-spacing:-.07em;line-height:1;margin:0}
+.title svg{width:48px;height:45px;stroke:var(--blue);stroke-width:1.6;fill:none}
+small,footer,.tune span,output,#notice{font:12px/1.45 var(--mono);color:var(--muted);letter-spacing:.04em}
+small{display:block;letter-spacing:.1em;text-transform:uppercase}
+button{background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:26px;font:500 15px system-ui,sans-serif;min-height:44px;cursor:pointer;padding:10px 18px}
+button:hover{background:#ffffff7d;border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.modes{background:#b5bdd637;border-radius:30px;padding:4px;gap:0}
+.modes button{border:none}
+.modes button[aria-pressed=true]{background:var(--ink);color:white;box-shadow:0 2px 5px #0c224541}
+.stage{display:flex;flex-direction:column;justify-content:center;align-items:center;flex:1;padding:clamp(28px,5vh,80px) 0 28px}
+.pair{display:flex;justify-content:space-between;width:min(100%,1032px,max(610px,98vh));max-width:1032px;gap:6%}
+.panel{display:block;background:conic-gradient(from 40deg,#adb2c0,#39455b,#f9fcff,#718096,#182032,#4f5a74,#fff,#8c96ac,#e9ecf2,#adb2c0);border-radius:50%;padding:.95%;border:1px solid #283045;box-shadow:0 2px 0 #192235,0 4px 2px #475067,0 9px 10px #22304030,0 25px 28px -10px #24385852,0 40px 72px -16px #5564844a;position:relative;width:47%;aspect-ratio:1;touch-action:none;user-select:none;cursor:crosshair;-webkit-tap-highlight-color:transparent}
+.panel:hover{background:conic-gradient(from 40deg,#aebfef,#39455b,#fff,#778dbd,#182032,#4f5a74,#fff,#8c96ac,#d3dfff,#aebfef)}
+.panel:active{transform:translateY(2px)}
+.panel:after{position:absolute;content:"";inset:2%;border-radius:50%;background:linear-gradient(152deg,#cedbff29,transparent 33%,transparent 75%,#8594ed10);box-shadow:inset 0 0 0 3px #02030a,inset 0 2px 3px 3px #b2c5ff45;pointer-events:none}
+canvas{width:100%;aspect-ratio:1;border-radius:50%;display:block;background:#070814;pointer-events:none}
+#hint{text-align:center;font-size:clamp(19px,2.1vw,28px);font-weight:500;letter-spacing:-.035em;line-height:1.25;margin:clamp(35px,6vh,68px) 0 10px}
+#notice{text-align:center;min-height:20px;color:var(--blue)}
+.toolbar{border-top:1px solid var(--rule);padding:20px 0}
+.tune{gap:16px}
+.tune span{font-size:13px;color:var(--ink)}
+.tune output{width:4ch;color:var(--blue)}
+input{margin:0;width:clamp(130px,19vw,270px);accent-color:var(--blue);height:36px;cursor:pointer}
+footer{border-top:1px solid var(--rule);padding:18px 0}
+@media(max-width:740px){
+ header{flex-wrap:wrap;gap:16px}
+ h1{font-size:33px}.title svg{width:37px;height:34px}
+ small,footer{font-size:10px}
+ .modes{order:3;width:100%}.modes button{padding:8px;flex:1;font-size:14px}
+ .stage{padding:45px 0 28px}
+ .pair{width:100%}
+ #hint{max-width:29ch}
+ .toolbar{flex-direction:column;gap:14px}
+ .controls{width:100%}.controls button{flex:1}
+ .tune{width:100%;justify-content:space-between}
+ input{flex:1;width:45%}
+ .panel:after{box-shadow:inset 0 0 0 1px #02030a,inset 0 2px 3px 1px #b2c5ff45}
+}
+@media(max-width:365px){.modes button{font-size:13px;padding:4px}.controls button{padding:8px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="title"><svg viewBox="0 0 48 44" aria-hidden="true"><circle cx="24" cy="22" r="16"/><ellipse cx="24" cy="22" rx="25" ry="8" transform="rotate(-34 24 22)"/><circle cx="40" cy="7" r="3" fill="currentColor"/></svg><h1>Orbit</h1></div>
+<nav class="modes" aria-label="Artwork"><button aria-pressed="true">Resonance</button><button aria-pressed="false">Totality</button><button aria-pressed="false">Gravity</button></nav>
+<small>Display simulator</small>
+</header>
+<section class="stage" aria-label="Interactive displays">
+<div class="pair">
+<button class="panel" aria-label="Touch left display"><canvas width="932" height="932"></canvas></button>
+<button class="panel" aria-label="Touch right display"><canvas width="932" height="932"></canvas></button>
+</div>
+<p id="hint">Pluck either screen to send a wave across both.</p>
+<div id="notice" role="status">13 strings · One shared canvas</div>
+</section>
+<div class="toolbar">
+<div class="tune"><label for="tuning"><span id="parameter">Tension</span></label><input id="tuning" min="0" max="100" value="50" type="range"><output id="value" for="tuning">50%</output></div>
+<div class="controls"><button id="play">Pause</button><button id="reset">Reset</button></div>
+</div>
+<footer><span>Bryan Assi</span><span>Two 466 × 466 surfaces</span></footer>
+</main>
+<script id="engine">
+"use strict";
+// World units are pixels on the original round glass. All pulse ages are in ms.
+const TAU=Math.PI*2, SIZE=466, GAP=84, ORIGIN=SIZE+GAP, WIDTH=SIZE+ORIGIN;
+const clip=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
+const phase=ms=>TAU*(ms%18400)/18400;
+function touch(side,x,y) {
+  const quantize=v=>Math.round(clip(v,0,465)*255/465);
+  return {side,x:quantize(x),y:quantize(y),age:0};
+}
+function noise(n) {
+  n^=n>>>16;n=Math.imul(n,0x7feb352d);n^=n>>>15;n=Math.imul(n,0x846ca68b);n^=n>>>16;
+  return (n>>>8)/16777216;
+}
+
+function resonance(ms,knob,pulse) {
+  const t=phase(ms), active=pulse && pulse.age<3600;
+  const seconds=active?pulse.age/1000:0, decay=1-seconds/3.6;
+  const source=active?ORIGIN*pulse.side+pulse.x*465/255:0;
+  const target=active?pulse.y*465/255:233;
+  const columns=[];
+  for(let i=0;i<=56;i++) {
+    const u=i/56,x=u*WIDTH;
+    let wave=0,spark=0;
+    if(active) {
+      const direct=Math.abs(x-source), echo=Math.min(x+source,2*WIDTH-x-source);
+      for(const [reflected,distance] of [[false,direct],[true,echo]]) {
+        const delta=(distance-seconds*(325+190*knob))/(42+20*(1-knob));
+        const envelope=1/(1+delta*delta)**2;
+        wave+=(reflected?-.55:1)*envelope*Math.cos(1.8*delta);
+        spark=Math.max(spark,envelope*(reflected?.65:1));
+      }
+    }
+    columns.push({x,
+      drift:233+58*Math.sin(TAU*u+t)+32*Math.sin(2*TAU*u-t),
+      twist:TAU*u*(1+.52*knob)+t,bend:Math.sin(t+u*TAU),
+      wave:wave*decay,spark:spark*decay});
+  }
+  return Array.from({length:13},(_,j)=>{
+    const offset=j/6-1;
+    return columns.map(({x,drift,twist,bend,wave,spark})=>{
+      const strand=twist+1.95*offset;
+      let y=drift+68*Math.sin(strand)+offset*(30+20*bend);
+      const weight=.36+.64/(1+Math.abs(target-y)*.018);
+      y+=wave*(target<233?-95:95)*weight;
+      return {x,y,spark,depth:.5+.5*Math.cos(strand)};
+    });
+  });
+}
+
+function totality(side,ms,pulse) {
+  const t=phase(ms), age=pulse?pulse.age/1000:10;
+  const arrival=pulse?.side===side?0:1.55;
+  const beat=clip((age-arrival)/1.48),react=Math.sin(Math.PI*beat)*(1-.4*beat);
+  const flare=[];
+  if(pulse && age<2.02) {
+    const from=pulse.side?WIDTH-313:313, to=WIDTH-from;
+    for(let i=22;i>=0;i--) {
+      const q=clip(age/1.68)-i*.009;
+      if(q<0 || age>1.68+i*.015)continue;
+      const hot=1-i/24, lift=55+(255-pulse.y)*.27;
+      flare.push({x:from+(to-from)*q-side*ORIGIN,
+        y:228-lift*Math.sin(Math.PI*q)+7*(1-hot)*Math.sin(35*q+t),hot});
+    }
+  }
+  return {y:233+10*Math.sin(t+side*2.9),r:78+9*Math.sin(t+side*2.3)+react*12,
+    mx:(side?-1:1)*(9+15*Math.sin(t)), my:9*Math.cos(t+side), react,flare};
+}
+
+// A Gravity well has its own 218 px circular boundary, independent of the other well.
+class Gravity {
+  constructor() {
+    this.tx=this.ty=0;
+    this.balls=Array.from({length:20},(_,i)=>{
+      const a=i*2.39996323,d=Math.sqrt((i+.5)/20)*155,r=10+2*(i%4),v=65+15*(i%3);
+      return {x:d*Math.cos(a),y:d*Math.sin(a),vx:-v*Math.sin(a),vy:v*Math.cos(a),r,inv:1/(r*r)};
+    });
+  }
+  kick(x,y) {
+    for(const p of this.balls) {
+      const [nx,ny,d]=away(p,x,y), kick=260+420*Math.exp(-d/125);
+      p.vx+=kick*nx;p.vy+=kick*ny;
+    }
+  }
+  step(seconds,tx,ty,finger,bounce=.78) {
+    const dt=clip(seconds,0,.08), filter=1-Math.exp(-dt*20);
+    this.tx+=(clip(tx,-1,1)-this.tx)*filter;this.ty+=(clip(ty,-1,1)-this.ty)*filter;
+    // Preserve float32 substep boundaries, including the 60 Hz rounding edge.
+    const count=Math.max(1,Math.ceil(Math.fround(Math.fround(dt)*180)));
+    const h=dt/count, damp=Math.exp(-h*.22);
+    for(let sub=0;sub<count;sub++) {
+      for(const p of this.balls) {
+        let ax=this.tx*1300,ay=this.ty*1300;
+        if(finger) {
+          const [nx,ny,d]=away(p,finger.x,finger.y), push=3200*Math.max(0,1-d/95);
+          ax+=push*nx; ay+=push*ny;
+        }
+        p.vx=(p.vx+ax*h)*damp;p.vy=(p.vy+ay*h)*damp;
+        const speed=Math.hypot(p.vx,p.vy);
+        if(speed>850){p.vx*=850/speed;p.vy*=850/speed}
+        p.x+=p.vx*h;p.y+=p.vy*h;
+      }
+      for(let pass=0;pass<6;pass++) {
+        for(let i=0;i<this.balls.length;i++) {
+          for(let j=i+1;j<this.balls.length;j++) collide(this.balls[i],this.balls[j],bounce);
+        }
+        for(const p of this.balls) {
+          const limit=218-p.r,d=Math.hypot(p.x,p.y);
+          if(d<=limit)continue;
+          const nx=p.x/d,ny=p.y/d;
+          p.x=nx*limit;p.y=ny*limit;
+          const outward=p.vx*nx+p.vy*ny;
+          if(outward>0) {
+            const k=(1+(outward>45?bounce*.87:0))*outward;
+            p.vx-=k*nx;p.vy-=k*ny;
+          }
+        }
+      }
+    }
+  }
+}
+function away(p,x,y) {
+  const dx=p.x-x+233,dy=p.y-y+233,d=Math.hypot(dx,dy);
+  return d<.01?[1,0,1]:[dx/d,dy/d,d];
+}
+function collide(a,b,bounce) {
+  const dx=b.x-a.x,dy=b.y-a.y,sum=a.r+b.r,d2=dx*dx+dy*dy;
+  if(d2>=sum*sum)return;
+  const d=Math.sqrt(d2),nx=d>.0001?dx/d:1,ny=d>.0001?dy/d:0;
+  const inv=a.inv+b.inv,fix=Math.max(0,sum-d-.01)/inv;
+  a.x-=nx*fix*a.inv;a.y-=ny*fix*a.inv;
+  b.x+=nx*fix*b.inv;b.y+=ny*fix*b.inv;
+  const approach=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+  if(approach<0) {
+    const j=-(1+(approach < -45?bounce:0))*approach/inv;
+    a.vx-=j*nx*a.inv;a.vy-=j*ny*a.inv;b.vx+=j*nx*b.inv;b.vy+=j*ny*b.inv;
+  }
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const panels=[...document.querySelectorAll(".panel")];
+const contexts=panels.map(b=>b.firstElementChild.getContext("2d"));
+const modes=[...document.querySelectorAll(".modes button")];
+const pieces=[
+  ["Tension","Pluck either screen to send a wave across both.","13 strings · One shared canvas"],
+  ["Corona","Tap an eclipse to send a flare to its twin.","Two eclipses · One shared canvas"],
+  ["Tilt","Tap to scatter the balls. Drag to push them.","20 balls per screen · Independent wells"]
+];
+let mode=0,knob=.5,ms=0,pulse=null,wells=[],fingers=[],paused=false,last=0;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+function dot(c,x,y,r,paint) {
+  c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=paint;c.fill();
+}
+function halo(c,x,y,r,paint) {
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,paint);g.addColorStop(1,paint.slice(0,7)+"00");dot(c,x,y,r,g);
+}
+function ink(a,b,p) {
+  return "#"+[16,8,0].map(s=>Math.round((a>>s&255)*(1-p)+(b>>s&255)*p)
+    .toString(16).padStart(2,"0")).join("");
+}
+function stroke(c,a,b,w,color,alpha=1) {
+  c.globalAlpha=alpha;c.lineWidth=w;c.strokeStyle=color;
+  c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.globalAlpha=1;
+}
+function strings(c,side,lines) {
+  c.translate(-side*ORIGIN,0);
+  c.globalCompositeOperation="source-over";
+  lines.forEach((line,j)=>{
+    const n=j/12,thread=n<.55?ink(0x63c9ff,0x9566ff,n/.55):ink(0xb16de4,0xffbd70,(n-.55)/.45);
+    for(let i=1;i<line.length;i++) {
+      const p=line[i],prior=line[i-1];
+      if(p.x<side*ORIGIN || prior.x>side*ORIGIN+SIZE)continue;
+      const color=p.spark>.005?ink(parseInt(thread.slice(1),16),0xfff6d9,p.spark*.8):thread;
+      if([1,5,10].includes(j)&&p.depth>.42)stroke(c,prior,p,10,color,.15);
+      stroke(c,prior,p,p.depth>.71?3:p.depth>.22?2:1.15,color,.54+.4*p.depth);
+      if(j%3===1 && i===Math.floor((.5+.49*Math.sin(phase(ms)+j*2.1))*56)){
+        halo(c,p.x,p.y,13,thread);dot(c,p.x,p.y,2.5,"#fff4dd");
+      }
+    }
+  });
+}
+function eclipse(c,side) {
+  const t=phase(ms),{y,r,mx,my,react,flare}=totality(side,ms,pulse);
+  c.save();c.translate(233,y);
+  halo(c,0,0,r+68+75*knob+40*react,"#f84819ed");
+  for(let j=0;j<60;j++) {
+    const a=TAU*j/60+.032*Math.sin(t*2+j);
+    const length=9+(13+32*knob+26*react)*noise(j+19)*(1+.48*Math.sin(3*a+t));
+    let prev={x:r*Math.cos(a),y:r*Math.sin(a)};
+    for(let k=1;k<=4;k++) {
+      const u=k/4,d=r+length*u,b=a+.12*u*u*Math.sin(t+a*3);
+      const p={x:d*Math.cos(b),y:d*Math.sin(b)};
+      stroke(c,prev,p,k===1?2:1,k<3?"#ffaf53":"#ff6e32",.81-.12*k);prev=p;
+    }
+  }
+  for(let j=0;j<5;j++) {
+    let prev;
+    for(let k=0;k<=13;k++) {
+      const u=k/13,a=j*1.38+.18*Math.sin(t+j+side)+side*.55+u*(.32+.18*Math.sin(j+2*t));
+      const d=r+(15+32*noise(j+8)+react*31)*Math.sin(Math.PI*u);
+      const p={x:d*Math.cos(a),y:d*Math.sin(a)};
+      if(k)stroke(c,prev,p,1.5,"#ff7650",.78);prev=p;
+    }
+  }
+  dot(c,0,0,r,"#ffab43");dot(c,0,0,r-4,"#ffe1a0");dot(c,mx,my,r-2,"#07060d");
+  const a=Math.atan2(-my,-mx),bx=r*Math.cos(a),by=r*Math.sin(a);
+  halo(c,bx,by,28,"#ffc370");dot(c,bx,by,5,"#fff6d5");c.restore();
+  c.globalCompositeOperation="lighter";
+  for(const f of flare) {
+    halo(c,f.x,f.y,23*f.hot,"#ff923f80");dot(c,f.x,f.y,2+5*f.hot,ink(0xfa5d32,0xffffc6,f.hot));
+  }
+}
+function gravity(c,side) {
+  const colors=side?[0xeda342,0xe85330]:[0x5aa8f2,0xa97cef];
+  const balls=wells[side].balls;
+  c.translate(233,233);
+  for(const {x,y,r} of balls) halo(c,x,y,r+18,side?"#ff643fbc":"#877bffbc");
+  balls.forEach(({x,y,r,vx,vy},i)=>{
+    const color=ink(...colors,(i%11)/10);
+    if(vx*vx+vy*vy>4900)stroke(c,{x:x-vx*.035,y:y-vy*.035},{x,y},3,color,.3);
+    const g=c.createRadialGradient(x-r*.34,y-r*.38,0,x,y,r);
+    g.addColorStop(0,"#fff");g.addColorStop(.22,side?"#ffe5b9":"#d0eaff");
+    g.addColorStop(.61,color);g.addColorStop(1,side?"#85271b":"#333884");
+    dot(c,x,y,r,g);
+  });
+}
+function render() {
+  const lines=mode===0?resonance(ms,knob,pulse):null;
+  contexts.forEach((c,side)=>{
+    c.save();c.scale(2,2);c.lineCap="round";
+    c.fillStyle="#070814";c.fillRect(0,0,SIZE,SIZE);
+    if(mode!==2) {
+      halo(c,233,233,270,mode?"#72170d4d":"#22207b69");
+      for(let i=0;i<44;i++) {
+        dot(c,(i*179+i*i*7+side*83+9)%466,(i*83+i*i*11+side*59+27)%466,
+          i%13?1:1.6,"#9abaff77");
+      }
+    }
+    if(mode===0)strings(c,side,lines);
+    if(mode===1)eclipse(c,side);
+    if(mode===2)gravity(c,side);
+    c.restore();
+    if(pulse?.side===side && pulse.age<680) {
+      c.save();c.scale(2,2);c.strokeStyle="#fff";c.globalAlpha=.85*(1-pulse.age/680);
+      c.lineWidth=2;c.beginPath();c.arc(pulse.x*465/255,pulse.y*465/255,9+pulse.age*.18,0,TAU);
+      c.stroke();c.restore();
+    }
+  });
+}
+function play(value) {
+  paused=!value;last=performance.now();$("play").textContent=paused?"Play":"Pause";
+  if(paused)fingers=[null,null];
+  $("notice").textContent=paused?"Paused · Tap to play":pieces[mode][2];
+}
+function tune() {
+  knob=Number($("tuning").value)/100;
+  $("value").textContent=mode===2?Math.round(knob*180-90)+"°":Math.round(knob*100)+"%";
+  $("tuning").setAttribute("aria-valuetext",$("value").textContent);render();
+}
+function reset() {
+  ms=0;pulse=null;wells=[new Gravity(),new Gravity()];fingers=[null,null];
+  $("parameter").textContent=pieces[mode][0];$("hint").textContent=pieces[mode][1];
+  $("tuning").value="50";play(!reduce.matches);tune();
+}
+function strike(side,x,y) {
+  if(paused)play(true);
+  pulse=touch(side,x,y);
+  if(mode===2)wells[side].kick(x,y);
+  const direction=side?"Right → Left":"Left → Right";
+  $("notice").textContent=mode===2?(side?"Right":"Left")+" · Impact":direction+(mode?" · Flare":" · Wave");
+  render();
+}
+panels.forEach((panel,side)=>{
+  function position(e) {
+    const r=panel.firstElementChild.getBoundingClientRect();
+    return {x:clip((e.clientX-r.left)*SIZE/r.width,0,465),y:clip((e.clientY-r.top)*SIZE/r.height,0,465)};
+  }
+  panel.onpointerdown=e=>{
+    if(e.button!==0)return;
+    const p=position(e);
+    panel.setPointerCapture(e.pointerId);strike(side,p.x,p.y);
+    fingers[side]={...p,id:e.pointerId};
+  };
+  panel.onpointermove=e=>{
+    if(fingers[side]?.id===e.pointerId)Object.assign(fingers[side],position(e));
+  };
+  panel.onlostpointercapture=panel.onpointercancel=panel.onpointerup=e=>{
+    if(fingers[side]?.id===e.pointerId)fingers[side]=null;
+  };
+  panel.onclick=e=>{if(e.detail===0)strike(side,233,160)};
+});
+modes.forEach((b,i)=>b.onclick=()=>{
+  mode=i;modes.forEach((button,j)=>button.setAttribute("aria-pressed",String(j===i)));reset();
+});
+$("play").onclick=()=>play(paused);$("reset").onclick=reset;$("tuning").oninput=tune;
+function frame(now) {
+  if(!paused && now-last>=15) {
+    const dt=Math.min(80,now-last);last=now;ms+=dt;
+    if(pulse) {
+      pulse.age+=dt;
+      if(pulse.age>=3600){pulse=null;$("notice").textContent=pieces[mode][2]}
+    }
+    if(mode===2)wells.forEach((well,i)=>{
+      const angle=(knob-.5)*Math.PI;
+      well.step(dt/1000,.55*Math.sin(angle),.55*Math.cos(angle),fingers[i]);
+    });
+    render();
+  }
+  requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
