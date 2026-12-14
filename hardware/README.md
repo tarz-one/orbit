@@ -1,14 +1,20 @@
-# Orbit for Mac
+# Orbit Studio
 
 Connect a Waveshare ESP32-S3-Touch-AMOLED-1.43 with a USB data cable. Once paired, the display can run from a USB charger. No second screen or cloud account is required.
 
 ## Using Orbit Studio
 
-[Download Orbit Studio 0.11.0](https://github.com/tarz-one/orbit/releases/download/v0.11.0/Orbit-Studio-0.11.0-Apple-Silicon.zip) for Apple silicon Macs running macOS 14 or later. Unzip the file, drag **Orbit Studio** to Applications and open it. No developer tools are required.
+**[Mac](https://github.com/tarz-one/orbit/releases/download/v0.11.1/Orbit-Studio-0.11.1-Apple-Silicon.dmg)** · Apple silicon, macOS 14 or later. Quit any open copy of Orbit Studio. Open the DMG, drag Orbit Studio onto Applications, then eject the disk. Open the app from Applications. The app and disk image are signed and notarized.
 
-Orbit opens in **Modes** with an interactive preview. Use the sun or moon at the top right to change appearance. Orbit remembers your choice. Preview and media import work offline. The app includes the firmware, USB tools and local runtime. It uses macOS to decode video.
+**[Windows preview](https://github.com/tarz-one/orbit/releases/download/v0.11.1/Orbit-Studio-0.11.1-Windows-x64.zip)** · Windows 11 x64. Choose **Extract All**, then open **Orbit Studio.exe** in the extracted folder. Keep the folder together. This build is unsigned and Windows may warn about the publisher. See the [Windows notes](windows/README.md) for WebView2 help.
+
+Orbit opens in **Modes**. Use the sun or moon to change appearance. Preview and media import work offline. Both downloads include firmware 10, USB tools and the local runtime. If your display already runs firmware 10, skip flashing. Pair it again if you switch computers.
 
 ## Build from source
+
+For Windows, see the [build instructions](windows/README.md#build-from-source) and [GitHub Actions workflow](../.github/workflows/windows.yml).
+
+### macOS
 
 The developer build targets macOS 14 or later on Apple silicon. Install Xcode Command Line Tools, Python 3.9+, uv, Arduino CLI and the Espressif ESP32 core 3.3.0. Arduino IDE 2 with the core installed also works as the CLI provider.
 
@@ -31,25 +37,31 @@ The first build fetches the [Waveshare examples](https://docs.waveshare.com/ESP3
 
 If a synced folder adds Finder metadata to the app, extract `hardware/build/Orbit Studio.zip` in a local folder outside cloud storage. The build checks the extracted app’s signature before exporting the archive.
 
+To make a local drag-to-install disk image after building, run the following from the repository root. Choose a new output filename each time. The script verifies the mounted app, the Applications shortcut and every icon size. A local build uses ad hoc signing. Developer ID distribution also requires signing and notarizing the app and the disk image.
+
+```sh
+bash hardware/mac/package-dmg.sh "hardware/build/Orbit Studio.app" "hardware/build/Orbit Studio.dmg"
+```
+
 ## Connect one display
 
 1. Open **Displays**. Choose **Check USB** and select the port for your board. Orbit can recognize an Espressif USB interface, but it cannot identify the exact screen model. Check the board label.
 2. Back up anything you need. **Flash display** replaces the firmware. Confirm the model and choose **Install firmware**. Keep USB connected through restart. If the port is missing, check the data cable and close Serial Monitor.
 3. On your phone, join the setup network shown on the screen. Open `http://192.168.4.1`. Hold the screen for six seconds to reopen setup on an already configured board.
-4. Enter the 2.4 GHz Wi-Fi details, the Mac’s network address shown in Orbit and a new six-digit code. The code works once and expires in five minutes. Allow local network access when macOS asks.
+4. Enter the 2.4 GHz Wi-Fi details, the computer’s network address shown in Orbit and a new six-digit code. The code works once and expires in five minutes. Use a trusted private network for local access.
 5. Open **Modes**, choose **Liquid**, then **Send to display**. Tap the glass to ripple the contours.
 
-Use a trusted private network. Device traffic uses plain HTTP with a pairing key. Keep the Mac awake for editing and streaming. Orbit stores settings, pairing material and imported files under `~/Library/Application Support/Orbit Studio`. Keep this folder private. Upgrading from an older Orbit build requires pairing with the new address.
+Keep the computer awake for editing and streaming. Device traffic uses plain HTTP with a pairing key. Keep your library and pairing folder private. Orbit uses `~/Library/Application Support/Orbit Studio` on Mac and `%LOCALAPPDATA%\Orbit Studio` on Windows.
 
 ## Play media
 
-Import GIFs up to 12 MB or Mac-compatible MP4 and MOV files up to 64 MB in **Media**. Sources can be up to two minutes long, with video playback muted.
+Import GIFs up to 12 MB or compatible MP4 and MOV files up to 64 MB in **Media**. Sources can be up to two minutes long, with video playback muted.
 
 | Control | What happens |
 | --- | --- |
 | **Send** | Applies the scene once. A media loop uses up to six seconds at 192 × 192 and 12 fps. The display caches it when space permits. |
 | **Live** | Sends changes to the selected displays as you make them. Turn it off to edit privately. |
-| **Stream video** | Plays the entire source video once from the Mac, using Fit or Fill. Requires firmware 10 and direct Wi-Fi. Targets 10 fps. Actual speed depends on the network. |
+| **Stream video** | Plays the entire source video once from the computer, using Fit or Fill. Requires firmware 10 and direct Wi-Fi. Targets 10 fps. Actual speed depends on the network. |
 
 To make a loop, choose Fit or Fill, set the start and duration, then apply the trim. Drag in the preview to position it. Scale, offsets, speed and trim apply to the loop. A stream returns to the previous scene when it finishes.
 
@@ -62,15 +74,15 @@ Pair each board with its own code. **Destination** selects an individual display
 ## What has been tested
 
 - **November 2026** · Orbit 0.9.4 and firmware 9 ran on physical displays. Hardware checks covered flashing, separate Wi-Fi connections, GIF transfers, positioning, cached playback and reconnection.
-- **December 2026** · This experimental release adds video import, streaming and group control. The Mac app and firmware compile. Automated tests use simulated boards, synthetic clips and a mock uploader. Firmware 10, stream performance and six simultaneous physical displays still need hardware testing.
+- **December 2026** · The Mac and Windows builds run tests for a clean install, GIF and video import, streaming, target selection, firmware assembly and simulated groups of up to six displays. The Windows launcher also checks that the editor renders. Windows USB and Wi-Fi with real boards, firmware 10, full-length streaming performance and six simultaneous physical displays still need hardware testing.
 
 ## Contribute
 
-New visual modes, interaction ideas, hardware reports and fixes are welcome. [Open an issue](https://github.com/tarz-one/orbit/issues) or send a pull request. Include the board model, firmware version, macOS version and steps to reproduce. Omit pairing codes, device IDs, Wi-Fi details and personal media.
+New visual modes, interaction ideas, hardware reports and fixes are welcome. [Open an issue](https://github.com/tarz-one/orbit/issues) or send a pull request. Include the board model, firmware version, operating system version and steps to reproduce. Omit pairing codes, device IDs, Wi-Fi details and personal media.
 
-The [Swift shell](mac/Orbit.swift) opens the [local editor](bridge/). The [C++ renderer](Orbit_Display/visual_engine.cpp) runs on the board and in the Mac preview. [Device requests](bridge/server.py) carry scene settings, loop data and stream frames.
+The [Mac shell](mac/Orbit.swift) and [Windows shell](windows/Orbit.cs) open the [local editor](bridge/). The [C++ renderer](Orbit_Display/visual_engine.cpp) runs on the board and in both desktop previews. [Device requests](bridge/server.py) carry scene settings, loop data and stream frames.
 
-After building, run the checks from the repository root. Tests need FFmpeg to generate sample files and Node.js 18+ for the browser simulator. The packaged tests start a temporary loopback server with an empty library and no developer tools on its search path.
+After building on macOS, run the checks from the repository root. Tests need FFmpeg to generate sample files and Node.js 18+ for the browser simulator. The packaged tests start a temporary loopback server with an empty library and no developer tools on its search path.
 
 ```sh
 python3 -B -m unittest discover -s hardware/tests -v
